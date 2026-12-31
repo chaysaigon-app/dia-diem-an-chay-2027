@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { createOrder } from '@/lib/db'
-import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, MIN_PRODUCT_PRICE, fmtVnd, buildZalo, buildMapsDir } from '@/lib/constants'
+import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, MIN_PRODUCT_PRICE, fmtVnd, buildZalo, buildMapsDir, getSaleInfo } from '@/lib/constants'
 
 export default function QuickOrderModal({ product, shop, defaultShipping, onClose }) {
   const { user, profile } = useAuth()
@@ -30,7 +30,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
     setAddress(prev => prev || profile.defaultAddress || '')
   }, [profile])
 
-  const unitPrice = Number(product.price) || 0
+  const { finalPrice: unitPrice, strikePrice, isOnSale } = getSaleInfo(product)
   const subtotal  = unitPrice * qty
   const isPickup  = shipping === 'pickup'
   const zaloUrl   = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
@@ -145,7 +145,10 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               }
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm text-zinc-900 line-clamp-1">{product.name}</p>
-                <p className="text-sm font-black text-rose-600">{fmtVnd(unitPrice)}</p>
+                <div className="flex items-baseline gap-1.5">
+                  <p className="text-sm font-black text-rose-600">{fmtVnd(unitPrice)}</p>
+                  {isOnSale && <span className="text-[11px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))}

@@ -1,10 +1,9 @@
 import Link from 'next/link'
-import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, WELLNESS_TOPIC_MAP, fmtVnd, fmtDate, buildMapsDir, isOpenNow } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, WELLNESS_TOPIC_MAP, fmtVnd, fmtDate, buildMapsDir, isOpenNow, getSaleInfo } from '@/lib/constants'
 
 export function ProductCard({ p }) {
   const thumb = p.images?.[0]
-  const hasDiscount = p.originalPrice > p.price && p.price > 0
-  const discountPct = hasDiscount ? Math.round((1 - p.price / p.originalPrice) * 100) : 0
+  const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(p)
 
   return (
     <Link href={`/san-pham/${p.id}`}
@@ -50,8 +49,8 @@ export function ProductCard({ p }) {
 
         <div className="mt-auto">
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(p.price)}</span>
-            {hasDiscount && <span className="text-[10px] text-zinc-400 line-through">{fmtVnd(p.originalPrice)}</span>}
+            <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(finalPrice)}</span>
+            {isOnSale && <span className="text-[10px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
           </div>
 
           <div className="flex items-center justify-between text-[10px] text-zinc-500 mt-1.5 gap-1">

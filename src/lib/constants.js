@@ -234,6 +234,37 @@ export function fmtVnd(n) {
   return new Intl.NumberFormat('vi-VN').format(num) + 'đ'
 }
 
+
+// Tính giá bán thực tế, giá gạch ngang và % giảm (dùng Giá bán + Giá khuyến mãi như Shopee)
+export function getSaleInfo(p) {
+  const listPrice = Number(p?.price) || 0
+  const salePrice = Number(p?.salePrice) || 0
+  if (salePrice >= MIN_PRODUCT_PRICE && salePrice < listPrice) {
+    return {
+      finalPrice:  salePrice,
+      strikePrice: listPrice,
+      discountPct: Math.round((1 - salePrice / listPrice) * 100),
+      isOnSale:    true,
+    }
+  }
+  // Tương thích ngược nếu có sản phẩm cũ dùng originalPrice
+  const orig = Number(p?.originalPrice) || 0
+  if (orig > listPrice && listPrice >= MIN_PRODUCT_PRICE) {
+    return {
+      finalPrice:  listPrice,
+      strikePrice: orig,
+      discountPct: Math.round((1 - listPrice / orig) * 100),
+      isOnSale:    true,
+    }
+  }
+  return {
+    finalPrice:  listPrice,
+    strikePrice: 0,
+    discountPct: 0,
+    isOnSale:    false,
+  }
+}
+
 export function fmtMoney(n) {
   return new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ'
 }

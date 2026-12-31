@@ -5,7 +5,7 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 import {
-  norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE,
+  norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE, getSaleInfo,
   DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
@@ -282,8 +282,8 @@ export async function listProducts({
     if (reg) items = items.filter(p => reg.provinces.includes(p.province))
   }
   if (category && province) items = items.filter(p => p.province === province)
-  if (minPrice !== '' && Number(minPrice) > 0) items = items.filter(p => (Number(p.price) || 0) >= Number(minPrice))
-  if (maxPrice !== '' && Number(maxPrice) > 0) items = items.filter(p => (Number(p.price) || 0) > 0 && (Number(p.price) || 0) <= Number(maxPrice))
+  if (minPrice !== '' && Number(minPrice) > 0) items = items.filter(p => getSaleInfo(p).finalPrice >= Number(minPrice))
+  if (maxPrice !== '' && Number(maxPrice) > 0) items = items.filter(p => { const fp = getSaleInfo(p).finalPrice; return fp > 0 && fp <= Number(maxPrice) })
   if (minRating > 0) items = items.filter(p => (Number(p.rating) || 0) >= Number(minRating))
   if (search) {
     const kw = norm(search)
@@ -299,9 +299,9 @@ export async function listProducts({
   } else if (sort === 'rating') {
     items.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviewCount || 0) - (a.reviewCount || 0))
   } else if (sort === 'price_asc') {
-    items.sort((a, b) => (a.price || 999999999) - (b.price || 999999999))
+    items.sort((a, b) => (getSaleInfo(a).finalPrice || 999999999) - (getSaleInfo(b).finalPrice || 999999999))
   } else if (sort === 'price_desc') {
-    items.sort((a, b) => (b.price || 0) - (a.price || 0))
+    items.sort((a, b) => getSaleInfo(b).finalPrice - getSaleInfo(a).finalPrice)
   } else {
     // popular: featured first -> rating/sold -> newest
     items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0) || tsOf(b) - tsOf(a))
@@ -343,7 +343,14 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
   if (price < MIN_PRODUCT_PRICE) {
     throw new Error(`Mọi sản phẩm bắt buộc phải có giá bán (tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ).`)
   }
-  const originalPrice = parseInt(String(form.originalPrice || 0).replace(/\D/g, '')) || 0
+  const rawSale = parseInt(String(form.salePrice || 0).replace(/\D/g, '')) || 0
+  if (rawSale > 0 && rawSale < MIN_PRODUCT_PRICE) {
+    throw new Error(`Giá khuyến mãi phải từ ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ trở lên (hoặc để trống).`)
+  }
+  if (rawSale >= price) {
+    throw new Error('Giá khuyến mãi phải nhỏ hơn giá bán thường.')
+  }
+  const salePrice = rawSale > 0 ? rawSale : 0
   const tags = Array.isArray(form.tags)
     ? form.tags
     : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -361,7 +368,8 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     category: form.category || 'food',
     unit: String(form.unit || '').trim(),
     price,
-    originalPrice: originalPrice > price ? originalPrice : 0,
+    salePrice,
+    originalPrice: 0,
     priceNegotiable: false,
     shippingMethods: ['pickup', 'delivery'],
     province: form.province || activeShop?.province || 'Chưa phân loại',
@@ -386,6 +394,14 @@ export async function updateProduct(id, data) {
     if (p < MIN_PRODUCT_PRICE) throw new Error(`Giá bán bắt buộc tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ.`)
     upd.price = p
     upd.priceNegotiable = false
+    upd.originalPrice = 0
+  }
+  if (data.salePrice !== undefined) {
+    const sp = parseInt(String(data.salePrice || 0).replace(/\D/g, '')) || 0
+    if (sp > 0 && sp < MIN_PRODUCT_PRICE) throw new Error(`Giá khuyến mãi tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ (hoặc để trống).`)
+    if (upd.price !== undefined && sp >= upd.price) throw new Error('Giá khuyến mãi phải nhỏ hơn giá bán thường.')
+    upd.salePrice = sp
+    upd.originalPrice = 0
   }
   if (data.name !== undefined) upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
   await updateDoc(doc(db, 'products', id), upd)

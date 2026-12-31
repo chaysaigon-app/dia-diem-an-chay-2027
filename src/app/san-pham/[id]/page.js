@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getProduct, getShopByIdOrSlug } from '@/lib/db'
-import { PRODUCT_CAT_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow, getSaleInfo } from '@/lib/constants'
 import ReviewSection from '@/components/ReviewSection'
 import QuickOrderModal from '@/components/QuickOrderModal'
 import ReportButton from '@/components/ReportButton'
@@ -36,8 +36,7 @@ export default function ProductDetailPage({ params }) {
   const zalo = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
   const tel  = buildTel(shop?.phone || product.shopPhone)
   const open = isOpenNow(shop?.hours)
-  const hasDiscount = product.originalPrice > product.price && product.price > 0
-  const discountPct = hasDiscount ? Math.round((1 - product.price / product.originalPrice) * 100) : 0
+  const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(product)
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24 sm:pb-6">
@@ -85,9 +84,14 @@ export default function ProductDetailPage({ params }) {
 
           <div className="bg-gradient-to-r from-purple-50 to-fuchsia-50 border border-purple-100 rounded-2xl p-4 mb-4">
             <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-2xl sm:text-3xl font-black text-rose-600">{fmtVnd(product.price)}</span>
-              {product.unit && product.price > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
-              {hasDiscount && <span className="text-sm text-zinc-400 line-through">{fmtVnd(product.originalPrice)}</span>}
+              <span className="text-2xl sm:text-3xl font-black text-rose-600">{fmtVnd(finalPrice)}</span>
+              {product.unit && finalPrice > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
+              {isOnSale && (
+                <>
+                  <span className="text-sm sm:text-base text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>
+                  <span className="bg-yellow-300 text-rose-600 text-xs font-black px-2 py-0.5 rounded-md">-{discountPct}%</span>
+                </>
+              )}
             </div>
             <p className="text-[11px] text-purple-800 font-semibold mt-1.5">
               💳 Thanh toán Tiền mặt hoặc Chuyển khoản (tự thoả thuận) · Chọn <strong>Nhận tại nhà hàng (0đ)</strong> hoặc <strong>Giao tận nơi (báo giá trước)</strong> khi bấm đặt hàng.
@@ -140,7 +144,7 @@ export default function ProductDetailPage({ params }) {
         {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3.5 py-2.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-extrabold">💬 Zalo</a>}
         {tel && <a href={tel} className="px-3.5 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold">📞 Gọi</a>}
         <button onClick={() => setShowOrder(true)} className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
-          🛒 Đặt hàng · {fmtVnd(product.price)}
+          🛒 Đặt hàng · {fmtVnd(finalPrice)}
         </button>
       </div>
 

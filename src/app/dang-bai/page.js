@@ -29,7 +29,7 @@ export default function DangBaiPage() {
   const reachedLimit = !vip && prodCount >= FREE_PRODUCT_LIMIT
 
   const [pForm, setPForm] = useState({
-    name: '', category: 'food', price: '', originalPrice: '', unit: '',
+    name: '', category: 'food', price: '', salePrice: '', unit: '',
     province: '', description: '', tags: '', shopPhone: '', images: [], isVegan: true,
   })
 
@@ -89,7 +89,10 @@ export default function DangBaiPage() {
     if (reachedLimit) { setPop(true); return }
     if (!pForm.name.trim()) return setErr('Vui lòng nhập tên sản phẩm')
     const priceNum = parseInt(String(pForm.price || 0).replace(/\D/g, '')) || 0
+    const saleNum  = parseInt(String(pForm.salePrice || 0).replace(/\D/g, '')) || 0
     if (priceNum < MIN_PRODUCT_PRICE) return setErr(`Mọi sản phẩm bắt buộc phải có giá bán (tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)})`)
+    if (saleNum > 0 && saleNum < MIN_PRODUCT_PRICE) return setErr(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống nếu không giảm giá)`)
+    if (saleNum >= priceNum) return setErr('Giá khuyến mãi phải nhỏ hơn Giá bán thường để tạo gạch giá')
     if (!pForm.images.length) return setErr('Vui lòng thêm ít nhất 1 ảnh sản phẩm')
     if (!pForm.province) return setErr('Vui lòng chọn tỉnh / thành phố')
     setSaving(true)
@@ -215,14 +218,42 @@ export default function DangBaiPage() {
               <div><label className={lbl}>Danh mục</label><select value={pForm.category} onChange={e => setPForm(p => ({ ...p, category: e.target.value }))} className={inp}>{PRODUCT_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
               <div><label className={lbl}>Tỉnh / Thành phố *</label><select value={pForm.province} onChange={e => setPForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh thành --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              <div>
-                <label className={lbl}>Giá bán (VNĐ) <span className="text-rose-500">*</span></label>
-                <input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value.replace(/\D/g, '') }))} required min={MIN_PRODUCT_PRICE} inputMode="numeric" placeholder="55000" className={inp + ' font-bold text-rose-600'} />
-                {Number(pForm.price) >= MIN_PRODUCT_PRICE && <p className="text-[11px] font-bold text-purple-700 mt-0.5">{fmtMoney(pForm.price)}</p>}
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className={lbl}>Giá bán (VNĐ) <span className="text-rose-500">*</span></label>
+                  <input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value.replace(/\D/g, '') }))} required min={MIN_PRODUCT_PRICE} inputMode="numeric" placeholder="65000" className={inp + ' font-bold text-zinc-900'} />
+                </div>
+                <div>
+                  <label className={lbl}>Giá khuyến mãi (tuỳ chọn)</label>
+                  <input value={pForm.salePrice} onChange={e => setPForm(p => ({ ...p, salePrice: e.target.value.replace(/\D/g, '') }))} inputMode="numeric" placeholder="55000 (nhỏ hơn giá bán)" className={inp + ' font-bold text-rose-600'} />
+                </div>
+                <div>
+                  <label className={lbl}>Đơn vị</label>
+                  <input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="phần, gói, hộp" className={inp} />
+                </div>
               </div>
-              <div><label className={lbl}>Giá gốc</label><input value={pForm.originalPrice} onChange={e => setPForm(p => ({ ...p, originalPrice: e.target.value }))} inputMode="numeric" placeholder="65000" className={inp} /></div>
-              <div><label className={lbl}>Đơn vị</label><input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="phần, gói, hộp" className={inp} /></div>
+              {Number(pForm.price) >= MIN_PRODUCT_PRICE && (
+                <div className="bg-purple-50/70 border border-purple-100 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
+                  <span className="text-zinc-500 font-semibold">Hiển thị trên sàn:</span>
+                  {Number(pForm.salePrice) >= MIN_PRODUCT_PRICE && Number(pForm.salePrice) < Number(pForm.price) ? (
+                    <>
+                      <span className="font-black text-rose-600 text-sm">{fmtMoney(pForm.salePrice)}</span>
+                      <span className="text-zinc-400 line-through">{fmtMoney(pForm.price)}</span>
+                      <span className="bg-yellow-300 text-rose-600 text-[10px] font-black px-1.5 py-0.5 rounded">
+                        -{Math.round((1 - Number(pForm.salePrice) / Number(pForm.price)) * 100)}%
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-black text-rose-600 text-sm">{fmtMoney(pForm.price)}</span>
+                      {Number(pForm.salePrice) >= Number(pForm.price) && (
+                        <span className="text-rose-600 font-bold">⚠️ Giá khuyến mãi phải nhỏ hơn giá bán</span>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
             <div><label className={lbl}>SĐT / Zalo nhận đơn</label><input value={pForm.shopPhone} onChange={e => setPForm(p => ({ ...p, shopPhone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
             <div><label className={lbl}>Mô tả sản phẩm</label><textarea value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} rows={4} placeholder="Thành phần thuần chay, bảo quản, hạn sử dụng..." className={inp + ' resize-none'} /></div>

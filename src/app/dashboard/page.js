@@ -11,7 +11,7 @@ import {
 import {
   PROVINCES, SHOP_TYPES, VEGAN_TYPES, MENU_CATS, ORDER_STATUS, PAYMENT_MAP,
   CANCEL_REASONS_BUYER, CANCEL_REASONS_SELLER, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE,
-  isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel,
+  isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel, getSaleInfo,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
@@ -219,10 +219,13 @@ export default function DashboardPage() {
 
   async function handleSavePrice(e) {
     e.preventDefault()
-    const p = parseInt(String(priceEdit.price).replace(/\D/g, '')) || 0
+    const p  = parseInt(String(priceEdit.price || 0).replace(/\D/g, '')) || 0
+    const sp = parseInt(String(priceEdit.salePrice || 0).replace(/\D/g, '')) || 0
     if (p < MIN_PRODUCT_PRICE) return alert(`Giá bán bắt buộc tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)}`)
-    await updateProduct(priceEdit.id, { price: p })
-    setPriceEdit(null); flash('✅ Đã cập nhật giá sản phẩm'); loadAll()
+    if (sp > 0 && sp < MIN_PRODUCT_PRICE) return alert(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống để tắt giảm giá)`)
+    if (sp >= p) return alert('Giá khuyến mãi phải nhỏ hơn Giá bán thường')
+    await updateProduct(priceEdit.id, { price: p, salePrice: sp })
+    setPriceEdit(null); flash('✅ Đã cập nhật giá bán & khuyến mãi'); loadAll()
   }
 
   async function handleBulkImport() {
@@ -244,7 +247,7 @@ export default function DashboardPage() {
         await createProduct(user.uid, shop, {
           name, description: row.description || row.moTa || '', category: row.category || 'food',
           unit: row.unit || row.donVi || '', price: priceNum,
-          originalPrice: row.originalPrice || 0,
+          salePrice: row.salePrice || row.giaKhuyenMai || row['giá khuyến mãi'] || 0,
           province: row.province || shop?.province || 'Chưa phân loại',
           images: row.images ? (Array.isArray(row.images) ? row.images : [String(row.images)]) : [],
         }, true, vip)
@@ -312,16 +315,34 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* INLINE EDIT PRICE MODAL */}
+      {/* INLINE EDIT PRICE + SALE PRICE MODAL */}
       {priceEdit && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPriceEdit(null)}>
           <form onSubmit={handleSavePrice} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
-            <h3 className="font-black text-base text-purple-950">💰 Cập nhật giá sản phẩm</h3>
+            <h3 className="font-black text-base text-purple-950">💰 Cập nhật giá &amp; khuyến mãi</h3>
             <p className="text-xs text-zinc-500 line-clamp-1">{priceEdit.name}</p>
-            <input type="number" min={MIN_PRODUCT_PRICE} required value={priceEdit.price}
-              onChange={e => setPriceEdit(p => ({ ...p, price: e.target.value }))}
-              placeholder="Nhập giá VNĐ (tối thiểu 1000)" className={inp + ' font-black text-rose-600'} />
-            <div className="flex gap-2">
+            <div>
+              <label className="block text-[11px] font-bold text-zinc-500 mb-1">Giá bán thường (VNĐ) *</label>
+              <input type="number" min={MIN_PRODUCT_PRICE} required value={priceEdit.price}
+                onChange={e => setPriceEdit(p => ({ ...p, price: e.target.value }))}
+                placeholder="VD: 65000" className={inp + ' font-bold'} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-zinc-500 mb-1">Giá khuyến mãi (để trống = không giảm giá)</label>
+              <input type="number" min="0" value={priceEdit.salePrice}
+                onChange={e => setPriceEdit(p => ({ ...p, salePrice: e.target.value }))}
+                placeholder="VD: 55000 (nhỏ hơn giá bán)" className={inp + ' font-black text-rose-600'} />
+            </div>
+            {Number(priceEdit.salePrice) >= MIN_PRODUCT_PRICE && Number(priceEdit.salePrice) < Number(priceEdit.price) && (
+              <div className="bg-purple-50 rounded-xl px-3 py-2 text-xs flex items-center gap-2">
+                <span className="font-black text-rose-600">{fmtMoney(priceEdit.salePrice)}</span>
+                <span className="text-zinc-400 line-through">{fmtMoney(priceEdit.price)}</span>
+                <span className="bg-yellow-300 text-rose-600 text-[10px] font-black px-1.5 py-0.5 rounded">
+                  -{Math.round((1 - Number(priceEdit.salePrice) / Number(priceEdit.price)) * 100)}%
+                </span>
+              </div>
+            )}
+            <div className="flex gap-2 pt-1">
               <button type="submit" className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-xs">Lưu giá</button>
               <button type="button" onClick={() => setPriceEdit(null)} className="px-4 py-2.5 rounded-xl bg-zinc-100 font-bold text-xs">Huỷ</button>
             </div>
@@ -673,7 +694,7 @@ export default function DashboardPage() {
               <p className="font-black text-sm text-purple-950">📥 Import hàng loạt (JSON / CSV / Excel — BẮT BUỘC có cột price ≥ 1000)</p>
               <input type="file" accept=".json,.csv,.xlsx,.xls" onChange={e => setBulkFile(e.target.files?.[0] || null)} className="text-xs" />
               <textarea value={bulkText} onChange={e => setBulkText(e.target.value)} rows={5}
-                placeholder={'[{"name":"Phở chay đặc biệt","price":55000,"category":"food","unit":"tô"}]'}
+                placeholder={'[{"name":"Phở chay đặc biệt","price":65000,"salePrice":55000,"category":"food","unit":"tô"}]'}
                 className={inp + ' font-mono text-xs'} />
               {bulkRes && <p className="text-xs font-bold text-purple-800 bg-purple-50 p-3 rounded-xl">{bulkRes}</p>}
               <button onClick={handleBulkImport} disabled={bulkBusy || (!bulkFile && !bulkText.trim())}
@@ -687,26 +708,30 @@ export default function DashboardPage() {
             <div className="bg-white rounded-2xl p-10 text-center text-zinc-400 text-sm border border-purple-100">
               Chưa có sản phẩm. <Link href="/dang-bai" className="text-purple-700 font-bold underline">Đăng miễn phí ngay →</Link>
             </div>
-          ) : products.map(p => (
+          ) : products.map(p => {
+            const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(p)
+            return (
             <div key={p.id} className="bg-white rounded-2xl border border-purple-100 p-3 flex items-center gap-3">
               <div className="w-14 h-14 rounded-xl bg-purple-50 overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {p.images?.[0] ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" /> : '🪷'}
               </div>
               <div className="flex-1 min-w-0">
                 <Link href={`/san-pham/${p.id}`} className="font-bold text-sm text-zinc-900 hover:text-purple-700 line-clamp-1">{p.name}</Link>
-                <div className="flex items-center gap-2 text-xs mt-0.5 flex-wrap">
-                  <span className="font-black text-rose-600">{fmtVnd(p.price)}</span>
-                  <span className="text-zinc-400">· Đã bán {p.soldCount || 0}</span>
+                <div className="flex items-center gap-1.5 text-xs mt-0.5 flex-wrap">
+                  <span className="font-black text-rose-600">{fmtVnd(finalPrice)}</span>
+                  {isOnSale && <span className="text-[11px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
+                  {isOnSale && <span className="text-[10px] bg-yellow-300 text-rose-600 font-black px-1.5 py-0.5 rounded">-{discountPct}%</span>}
+                  <span className="text-zinc-400">· Bán {p.soldCount || 0}</span>
                   <span className="text-[10px] bg-purple-50 text-purple-700 font-bold px-1.5 py-0.5 rounded">{p.status}</span>
                 </div>
               </div>
               <div className="flex gap-1.5 flex-wrap justify-end">
-                <button onClick={() => setPriceEdit({ id: p.id, name: p.name, price: p.price || '' })} className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Sửa giá</button>
+                <button onClick={() => setPriceEdit({ id: p.id, name: p.name, price: p.price || '', salePrice: p.salePrice || '' })} className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Sửa giá / KM</button>
                 <button onClick={() => updateProduct(p.id, { status: p.status === 'paused' ? 'active' : 'paused' }).then(loadAll)} className="px-2.5 py-1.5 rounded-lg bg-purple-50 text-purple-700 text-xs font-bold">{p.status === 'paused' ? 'Hiện' : 'Ẩn'}</button>
                 <button onClick={() => confirm(`Xoá "${p.name}"?`) && deleteProduct(p.id).then(loadAll)} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Xoá</button>
               </div>
             </div>
-          ))}
+          )})}
         </div>
       )}
 
