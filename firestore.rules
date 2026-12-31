@@ -9,28 +9,29 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin';
     }
 
-    // 1. Tài khoản cá nhân — tránh circular get(), chặn tự nâng role
+    // 1. Tài khoản cá nhân — chặn tự đổi role, banned, isVip, vipExpiry
     match /users/{userId} {
       allow read:   if isSignedIn() && (uid() == userId || get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin');
-      allow create: if isSignedIn() && uid() == userId && request.resource.data.role == 'user';
+      allow create: if isSignedIn() && uid() == userId
+                    && request.resource.data.role == 'user'
+                    && request.resource.data.isVip == false;
       allow update: if isSignedIn() && (
         get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin'
-        || (uid() == userId && !('role' in request.resource.data.diff(resource.data).affectedKeys())
-                            && !('banned' in request.resource.data.diff(resource.data).affectedKeys()))
+        || (uid() == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'banned', 'isVip', 'vipExpiry']))
       );
       allow delete: if isSignedIn() && get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin';
     }
 
-    // 2. Gian hàng công khai (docId = uid)
+    // 2. Nhà bán hàng / Nhà hàng chay
     match /shops/{shopId} {
-      allow read:   if true;
-      allow create: if isSignedIn() && shopId == uid()
-                    && request.resource.data.verified == false
-                    && request.resource.data.status == 'active';
-      allow update: if isAdmin() || (
-        isSignedIn() && shopId == uid()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'status'])
-      );
+      allow read:   if resource.data.status == 'active' || isAdmin()
+                    || (isSignedIn() && (resource.data.ownerId == uid() || shopId == uid()));
+      allow create: if isSignedIn() && request.resource.data.verified == false;
+      allow update: if isAdmin()
+                    || (isSignedIn() && (resource.data.ownerId == uid() || shopId == uid())
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'ownerId']))
+                    || (isSignedIn()
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avgRating', 'reviewCount', 'updatedAt']));
       allow delete: if isAdmin();
     }
 
@@ -49,45 +50,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && resource.data.sellerId == uid());
     }
 
-    // 4. Quán chay
-    match /restaurants/{rid} {
-      allow read:   if resource.data.status == 'active' || isAdmin()
-                    || (isSignedIn() && resource.data.ownerId == uid());
-      allow create: if isSignedIn() && request.resource.data.verified == false;
-      allow update: if isAdmin()
-                    || (isSignedIn() && resource.data.ownerId == uid()
-                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'ownerId']))
-                    || (isSignedIn()
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avgRating', 'reviewCount', 'updatedAt']));
-      allow delete: if isAdmin();
-    }
-
-    // 5. Yêu cầu nhận chủ quán
-    match /claim_requests/{claimId} {
-      allow read:   if isAdmin() || (isSignedIn() && resource.data.userId == uid());
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow update, delete: if isAdmin();
-    }
-
-    // 6. Món chay (Công thức)
-    match /recipes/{recipeId} {
-      allow read:   if resource.data.status == 'active' || isAdmin()
-                    || (isSignedIn() && resource.data.authorId == uid());
-      allow create: if isSignedIn() && request.resource.data.authorId == uid();
-      allow update: if isAdmin()
-                    || (isSignedIn() && resource.data.authorId == uid())
-                    || (isSignedIn()
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'updatedAt']));
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == uid());
-    }
-
-    // 7. Tin tức Sức khoẻ · Dinh dưỡng · Nấu ăn
-    match /articles/{articleId} {
-      allow read:  if resource.data.status == 'published' || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    // 8. Đơn đặt sản phẩm chay
+    // 4. Đơn đặt hàng (2 chiều: báo phí ship -> khách xác nhận)
     match /orders/{orderId} {
       allow read:   if isSignedIn() && (
         resource.data.buyerId == uid() || resource.data.sellerId == uid() || isAdmin()
@@ -98,12 +61,26 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         isSignedIn()
         && (resource.data.sellerId == uid() || resource.data.buyerId == uid())
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['buyerId', 'sellerId', 'totalVnd', 'items'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['buyerId', 'sellerId', 'items', 'subtotal'])
       );
       allow delete: if isAdmin();
     }
 
-    // 9. Review sản phẩm/quán & Bình luận món chay
+    // 5. Yêu cầu nhận quyền chủ nhà hàng / gian hàng
+    match /claim_requests/{claimId} {
+      allow read:   if isAdmin() || (isSignedIn() && resource.data.userId == uid());
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      allow update, delete: if isAdmin();
+    }
+
+    // 6. Đơn nâng cấp VIP Member Website (>10 sản phẩm) — tách riêng khỏi VIP Group FB
+    match /vip_seller_requests/{reqId} {
+      allow read:   if isAdmin() || (isSignedIn() && resource.data.userId == uid());
+      allow create: if isSignedIn() && request.resource.data.userId == uid();
+      allow update, delete: if isAdmin();
+    }
+
+    // 7. Review sản phẩm & đánh giá nhà hàng
     match /comments/{commentId} {
       allow read:   if resource.data.status == 'active' || isAdmin();
       allow create: if isSignedIn()
@@ -115,21 +92,27 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == uid());
     }
 
-    // 10. VIP Group Facebook — chỉ Admin
+    // 8. Tin sức khoẻ & dinh dưỡng chay
+    match /articles/{articleId} {
+      allow read:  if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // 9. TOOL ĐỘC LẬP: VIP Group Facebook (không liên quan website)
     match /vip_facebook_members/{docId} {
       allow read, write: if isAdmin();
     }
 
-    // 11. Đơn đăng ký VIP Group FB — công khai nộp & tra cứu theo đúng ID
+    // 10. TOOL ĐỘC LẬP: Đơn đăng ký VIP Group FB (nộp công khai & tra cứu theo ID)
     match /vip_fb_requests/{reqId} {
       allow create: if true;
       allow get:    if true;
       allow list, update, delete: if isAdmin();
     }
 
-    // 12. Cấu hình (giá/STK VIP FB & badwords đọc được; mẹo Group chỉ Admin)
+    // 11. Cấu hình hệ thống
     match /config/{docId} {
-      allow read:  if docId in ['vip_facebook', 'badwords'] || isAdmin();
+      allow read:  if docId in ['vip_facebook', 'vip_seller', 'badwords'] || isAdmin();
       allow write: if isAdmin();
     }
   }

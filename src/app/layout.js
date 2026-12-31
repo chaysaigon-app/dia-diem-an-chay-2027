@@ -3,8 +3,8 @@ import { AuthProvider } from '@/hooks/useAuth'
 import LayoutShell from '@/components/LayoutShell'
 
 export const metadata = {
-  title: 'Địa Điểm Ăn Chay — Chợ Sản Phẩm Chay, Quán Chay & Món Chay Toàn Quốc',
-  description: 'Sàn mua sắm sản phẩm chay đa nhà bán hàng, danh bạ quán chay 34 tỉnh thành, công thức món chay và tin tức dinh dưỡng sức khoẻ.',
+  title: 'CHỢ CHAY VN — Sàn Sản Phẩm Chay Giao Hoả Tốc & Toàn Quốc',
+  description: 'Sàn thương mại sản phẩm chay đa nhà bán hàng 0đ phí sàn. Giao hoả tốc 30–60 phút nội thành & giao tiêu chuẩn 34 tỉnh thành. Nhà hàng chay chính là nhà bán hàng.',
 }
 
 export default function RootLayout({ children }) {

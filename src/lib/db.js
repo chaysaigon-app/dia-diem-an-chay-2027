@@ -1,12 +1,12 @@
 import {
   collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, startAfter, serverTimestamp, Timestamp,
+  query, where, orderBy, limit, startAfter, serverTimestamp,
   getCountFromServer,
 } from 'firebase/firestore'
 import { db } from './firebase'
 import {
-  norm, slugify, detectProvince,
-  DEFAULT_VIP_FB_CONFIG, DEFAULT_GROUP_TIPS,
+  norm, slugify, detectProvince, FREE_PRODUCT_LIMIT,
+  DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
 // ── USERS ─────────────────────────────────────────────────────────────────────
@@ -29,6 +29,9 @@ export async function ensureUserProfile(user, extra = {}) {
       zalo: extra.zalo || '',
       role: 'user',
       banned: false,
+      isVip: false,
+      vipExpiry: null,
+      shopId: null,
       shopSlug: null,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -41,7 +44,7 @@ export async function ensureUserProfile(user, extra = {}) {
 
 export async function updateUserSafe(uid, data) {
   const clean = {}
-  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'shopSlug']) {
+  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'shopId', 'shopSlug']) {
     if (data[k] !== undefined) clean[k] = data[k]
   }
   clean.updatedAt = serverTimestamp()
@@ -57,166 +60,32 @@ export async function adminUpdateUser(uid, data) {
   await updateDoc(doc(db, 'users', uid), { ...data, updatedAt: serverTimestamp() })
 }
 
-// ── SHOPS (docId = uid, public storefront) ────────────────────────────────────
-export async function getShopByUid(uid) {
+// ── SHOPS (UNIFIED: NHÀ BÁN HÀNG = NHÀ HÀNG / QUÁN CHAY) ──────────────────────
+export async function getShopByIdOrSlug(idOrSlug) {
+  if (!idOrSlug) return null
+  const byId = await getDoc(doc(db, 'shops', idOrSlug))
+  if (byId.exists()) return { id: byId.id, ...byId.data() }
+  const bySlug = await getDocs(query(collection(db, 'shops'), where('slug', '==', idOrSlug), limit(1)))
+  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
+  return null
+}
+
+export async function getMyShop(uid) {
   if (!uid) return null
-  const snap = await getDoc(doc(db, 'shops', uid))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  const direct = await getDoc(doc(db, 'shops', uid))
+  if (direct.exists()) return { id: direct.id, ...direct.data() }
+  const q = await getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid), limit(1)))
+  if (!q.empty) return { id: q.docs[0].id, ...q.docs[0].data() }
+  return null
 }
 
-export async function getShopBySlug(slug) {
-  if (!slug) return null
+export async function isShopSlugFree(slug, currentShopId = null) {
+  if (!slug || slug.length < 2) return false
   const snap = await getDocs(query(collection(db, 'shops'), where('slug', '==', slug), limit(1)))
-  if (snap.empty) return null
-  return { id: snap.docs[0].id, ...snap.docs[0].data() }
+  return snap.empty || snap.docs[0].id === currentShopId
 }
 
-export async function isShopSlugFree(slug, currentUid) {
-  if (!slug || slug.length < 3) return false
-  const snap = await getDocs(query(collection(db, 'shops'), where('slug', '==', slug), limit(1)))
-  return snap.empty || snap.docs[0].id === currentUid
-}
-
-export async function saveShop(uid, data) {
-  const slug = slugify(data.slug || data.name || uid.slice(0, 8))
-  const ok = await isShopSlugFree(slug, uid)
-  if (!ok) throw new Error('Đường dẫn shop này đã có người dùng, hãy chọn tên khác')
-
-  const ref = doc(db, 'shops', uid)
-  const existing = await getDoc(ref)
-  const payload = {
-    uid,
-    slug,
-    name: String(data.name || '').trim(),
-    type: data.type || 'shop', // restaurant | shop | personal
-    bio: String(data.bio || '').trim(),
-    logo: data.logo || '',
-    cover: data.cover || '',
-    phone: String(data.phone || '').trim(),
-    zalo: String(data.zalo || data.phone || '').trim(),
-    facebook: String(data.facebook || '').trim(),
-    province: data.province || '',
-    address: String(data.address || '').trim(),
-    deliveryNation: Boolean(data.deliveryNation),
-    bankName: String(data.bankName || '').trim(),
-    bankAccount: String(data.bankAccount || '').trim(),
-    bankOwner: String(data.bankOwner || '').trim(),
-    updatedAt: serverTimestamp(),
-  }
-
-  if (!existing.exists()) {
-    await setDoc(ref, { ...payload, verified: false, status: 'active', createdAt: serverTimestamp() })
-  } else {
-    await updateDoc(ref, payload)
-  }
-  await updateUserSafe(uid, { shopSlug: slug }).catch(() => {})
-  return { id: uid, ...payload }
-}
-
-export async function listShopsAdmin(limitN = 200) {
-  const snap = await getDocs(query(collection(db, 'shops'), orderBy('createdAt', 'desc'), limit(limitN)))
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
-}
-
-export async function adminUpdateShop(uid, data) {
-  await updateDoc(doc(db, 'shops', uid), { ...data, updatedAt: serverTimestamp() })
-}
-
-// ── PRODUCTS ──────────────────────────────────────────────────────────────────
-export async function listProducts({ category = '', province = '', search = '', sellerId = '', status = 'active', pageSize = 20, after = null } = {}) {
-  const conds = []
-  if (sellerId) {
-    conds.push(where('sellerId', '==', sellerId))
-    if (status && status !== 'all') conds.push(where('status', '==', status))
-    conds.push(orderBy('createdAt', 'desc'))
-  } else {
-    if (status && status !== 'all') conds.push(where('status', '==', status))
-    if (category) conds.push(where('category', '==', category))
-    else if (province) conds.push(where('province', '==', province))
-    if (!category && !province && status === 'active') conds.push(orderBy('featured', 'desc'))
-    conds.push(orderBy('createdAt', 'desc'))
-  }
-
-  const fetchLimit = (search || (category && province)) ? Math.max(pageSize * 4, 80) : pageSize
-  if (after) conds.push(startAfter(after))
-  conds.push(limit(fetchLimit))
-
-  const snap = await getDocs(query(collection(db, 'products'), ...conds))
-  let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-
-  if (category && province) items = items.filter(p => p.province === province)
-  if (search) {
-    const kw = norm(search)
-    items = items.filter(p =>
-      (p.searchText || norm(`${p.name} ${p.sellerName}`)).includes(kw)
-    )
-  }
-
-  return {
-    items,
-    lastDoc: snap.docs[snap.docs.length - 1] || null,
-    hasMore: snap.docs.length === fetchLimit,
-  }
-}
-
-export async function getProduct(id) {
-  const snap = await getDoc(doc(db, 'products', id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
-}
-
-export async function createProduct(sellerId, shop, form, autoActive = true) {
-  const price = form.priceNegotiable ? 0 : (parseInt(String(form.price || 0).replace(/\D/g, '')) || 0)
-  const originalPrice = parseInt(String(form.originalPrice || 0).replace(/\D/g, '')) || 0
-  const shippingFee = parseInt(String(form.shippingFee || 0).replace(/\D/g, '')) || 0
-  const tags = Array.isArray(form.tags)
-    ? form.tags
-    : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
-
-  const ref = await addDoc(collection(db, 'products'), {
-    sellerId,
-    sellerName: shop?.name || form.sellerName || 'Người bán',
-    sellerSlug: shop?.slug || null,
-    sellerPhone: shop?.phone || form.sellerPhone || '',
-    restaurantId: form.restaurantId || null,
-    name: String(form.name || '').trim(),
-    description: String(form.description || '').trim(),
-    images: (form.images || []).filter(u => typeof u === 'string' && u.startsWith('http')),
-    category: form.category || 'food',
-    unit: String(form.unit || '').trim(),
-    price,
-    originalPrice: originalPrice > price ? originalPrice : 0,
-    priceNegotiable: price === 0,
-    shippingFee,
-    deliveryMode: form.deliveryMode || 'both',
-    province: form.province || shop?.province || 'Chưa phân loại',
-    isVegan: form.isVegan !== false,
-    tags,
-    rating: 0,
-    reviewCount: 0,
-    soldCount: 0,
-    featured: false,
-    status: autoActive ? 'active' : 'pending',
-    searchText: norm(`${form.name} ${shop?.name || ''} ${tags.join(' ')}`),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  })
-  return ref.id
-}
-
-export async function updateProduct(id, data) {
-  const upd = { ...data, updatedAt: serverTimestamp() }
-  if (data.name !== undefined) {
-    upd.searchText = norm(`${data.name} ${data.sellerName || ''} ${(data.tags || []).join(' ')}`)
-  }
-  await updateDoc(doc(db, 'products', id), upd)
-}
-
-export async function deleteProduct(id) {
-  await deleteDoc(doc(db, 'products', id))
-}
-
-// ── RESTAURANTS (NO MAP, NO GPS, PAGINATED 20/PAGE -> $0 FIRESTORE) ──────────
-export async function listRestaurants({ province = '', type = '', search = '', status = 'active', pageSize = 20, after = null } = {}) {
+export async function listShops({ province = '', type = '', search = '', status = 'active', pageSize = 20, after = null } = {}) {
   const conds = []
   if (status && status !== 'all') conds.push(where('status', '==', status))
   if (province) conds.push(where('province', '==', province))
@@ -227,15 +96,14 @@ export async function listRestaurants({ province = '', type = '', search = '', s
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
-  const snap = await getDocs(query(collection(db, 'restaurants'), ...conds))
+  const snap = await getDocs(query(collection(db, 'shops'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
 
-  if (province && type) items = items.filter(r => r.type === type)
+  if (province && type) items = items.filter(s => s.type === type)
   if (search) {
     const kw = norm(search)
-    items = items.filter(r => (r.searchText || norm(`${r.name} ${r.address}`)).includes(kw))
+    items = items.filter(s => (s.searchText || norm(`${s.name} ${s.address} ${s.province}`)).includes(kw))
   }
-
   return {
     items,
     lastDoc: snap.docs[snap.docs.length - 1] || null,
@@ -243,82 +111,114 @@ export async function listRestaurants({ province = '', type = '', search = '', s
   }
 }
 
-export async function getRestaurantBySlugOrId(slugOrId) {
-  if (!slugOrId) return null
-  const byId = await getDoc(doc(db, 'restaurants', slugOrId))
-  if (byId.exists()) return { id: byId.id, ...byId.data() }
-  const bySlug = await getDocs(query(collection(db, 'restaurants'), where('slug', '==', slugOrId), limit(1)))
-  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
-  return null
-}
+export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
+  const baseSlug = slugify(form.slug || form.name)
+  let slug = baseSlug
+  const free = await isShopSlugFree(slug, shopId)
+  if (!free) slug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`
 
-export async function createRestaurant(form, ownerId = null) {
-  const baseSlug = slugify(form.name)
-  const dup = await getDocs(query(collection(db, 'restaurants'), where('slug', '==', baseSlug), limit(1)))
-  const slug = dup.empty ? baseSlug : `${baseSlug}-${Date.now().toString(36)}`
   const province = form.province || detectProvince(form.address)
-  const images = (form.images || []).filter(u => typeof u === 'string' && u.startsWith('http'))
+  const sampleMenu = Array.isArray(form.sampleMenu)
+    ? form.sampleMenu.filter(m => m.name?.trim()).map(m => ({
+        name: m.name.trim(),
+        price: parseInt(String(m.price || 0).replace(/\D/g, '')) || 0,
+        category: m.category || 'Món chính',
+        description: String(m.description || '').trim(),
+      }))
+    : []
+
+  const logo = form.logo || form.images?.[0] || ''
+  const cover = form.cover || form.spaceImages?.[0] || logo
   const menuPhotos = (form.menuPhotos || []).filter(u => typeof u === 'string' && u.startsWith('http'))
   const spaceImages = (form.spaceImages || []).filter(u => typeof u === 'string' && u.startsWith('http'))
-  const sampleMenu = Array.isArray(form.sampleMenu) ? form.sampleMenu.filter(m => m.name?.trim()) : []
-  const tags = Array.isArray(form.tags)
-    ? form.tags
-    : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
-
   const qualityScore =
-    (images.length ? 30 : 0) + (form.phone ? 20 : 0) +
+    (logo ? 30 : 0) + (form.phone ? 20 : 0) + (form.address ? 15 : 0) +
     (sampleMenu.length || menuPhotos.length ? 20 : 0) + (form.hours ? 10 : 0)
 
-  const ref = await addDoc(collection(db, 'restaurants'), {
+  const payload = {
     name: String(form.name || '').trim(),
     slug,
+    type: form.type || 'restaurant',
+    veganType: (form.veganType || 'thuần chay').toLowerCase().trim(),
+    priceRange: parseInt(form.priceRange) || 2,
     address: String(form.address || '').trim(),
     province,
     phone: String(form.phone || '').trim(),
     zalo: String(form.zalo || form.phone || '').trim(),
-    facebookPage: String(form.facebookPage || '').trim(),
+    facebook: String(form.facebook || '').trim(),
     website: String(form.website || '').trim(),
     hours: String(form.hours || '').trim(),
-    type: (form.type || 'thuần chay').toLowerCase().trim(),
-    priceRange: parseInt(form.priceRange) || 2,
-    description: String(form.description || '').trim(),
-    tags,
-    coverImage: images[0] || '',
-    images,
+    bio: String(form.bio || '').trim(),
+    logo,
+    cover,
+    images: logo ? [logo] : [],
     spaceImages,
     menuPhotos,
     sampleMenu,
     lat: form.lat ? parseFloat(form.lat) : null,
     lng: form.lng ? parseFloat(form.lng) : null,
-    avgRating: 0,
-    reviewCount: 0,
-    verified: false,
-    ownerId: ownerId || null,
-    status: 'active',
+    pickupAvailable: form.pickupAvailable !== false,
+    deliveryAvailable: form.deliveryAvailable !== false,
+    bankName: String(form.bankName || '').trim(),
+    bankAccount: String(form.bankAccount || '').trim(),
+    bankOwner: String(form.bankOwner || '').trim(),
     qualityScore,
-    searchText: norm(`${form.name} ${form.address} ${province} ${tags.join(' ')}`),
-    createdAt: serverTimestamp(),
+    searchText: norm(`${form.name} ${form.address} ${province}`),
     updatedAt: serverTimestamp(),
-  })
-  return { id: ref.id, slug }
-}
-
-export async function updateRestaurant(id, data) {
-  const upd = { ...data, updatedAt: serverTimestamp() }
-  if (data.images && data.images.length) upd.coverImage = data.images[0]
-  if (data.name !== undefined || data.address !== undefined) {
-    upd.searchText = norm(`${data.name || ''} ${data.address || ''} ${data.province || ''} ${(data.tags || []).join(' ')}`)
   }
-  await updateDoc(doc(db, 'restaurants', id), upd)
+
+  if (isAdmin) {
+    if (form.verified !== undefined) payload.verified = Boolean(form.verified)
+    if (form.status) payload.status = form.status
+  }
+
+  let finalId = shopId
+  if (shopId) {
+    const ref = doc(db, 'shops', shopId)
+    const snap = await getDoc(ref)
+    if (snap.exists()) {
+      await updateDoc(ref, payload)
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        ownerId: ownerId || null,
+        avgRating: 0,
+        reviewCount: 0,
+        verified: isAdmin ? Boolean(form.verified) : false,
+        status: 'active',
+        createdAt: serverTimestamp(),
+      })
+    }
+  } else {
+    const ref = await addDoc(collection(db, 'shops'), {
+      ...payload,
+      ownerId: ownerId || null,
+      avgRating: 0,
+      reviewCount: 0,
+      verified: isAdmin ? Boolean(form.verified) : false,
+      status: 'active',
+      createdAt: serverTimestamp(),
+    })
+    finalId = ref.id
+  }
+
+  if (ownerId && !isAdmin) {
+    await updateUserSafe(ownerId, { shopId: finalId, shopSlug: slug }).catch(() => {})
+  }
+  return { id: finalId, slug, ...payload }
 }
 
-export async function deleteRestaurant(id) {
-  await deleteDoc(doc(db, 'restaurants', id))
+export async function adminUpdateShop(shopId, data) {
+  await updateDoc(doc(db, 'shops', shopId), { ...data, updatedAt: serverTimestamp() })
 }
 
-export async function submitClaimRequest({ restaurantId, restaurantName, userId, ownerName, ownerPhone, proofImage }) {
+export async function deleteShop(shopId) {
+  await deleteDoc(doc(db, 'shops', shopId))
+}
+
+export async function submitClaimRequest({ shopId, shopName, userId, ownerName, ownerPhone, proofImage }) {
   const ref = await addDoc(collection(db, 'claim_requests'), {
-    restaurantId, restaurantName, userId, ownerName, ownerPhone,
+    shopId, shopName, userId, ownerName, ownerPhone,
     proofImage: proofImage || '',
     status: 'pending',
     createdAt: serverTimestamp(),
@@ -336,33 +236,62 @@ export async function resolveClaimRequest(claim, approved) {
     status: approved ? 'approved' : 'rejected',
     updatedAt: serverTimestamp(),
   })
-  if (approved && claim.restaurantId && claim.userId) {
-    await updateDoc(doc(db, 'restaurants', claim.restaurantId), {
+  if (approved && claim.shopId && claim.userId) {
+    await updateDoc(doc(db, 'shops', claim.shopId), {
       ownerId: claim.userId,
       verified: true,
       updatedAt: serverTimestamp(),
     })
+    const shopSnap = await getDoc(doc(db, 'shops', claim.shopId))
+    await updateDoc(doc(db, 'users', claim.userId), {
+      shopId: claim.shopId,
+      shopSlug: shopSnap.data()?.slug || null,
+      updatedAt: serverTimestamp(),
+    }).catch(() => {})
   }
 }
 
-// ── RECIPES (Món chay / Công thức) ────────────────────────────────────────────
-export async function listRecipes({ category = '', search = '', authorId = '', status = 'active', pageSize = 20, after = null } = {}) {
-  const conds = []
-  if (authorId) conds.push(where('authorId', '==', authorId))
-  else if (status && status !== 'all') conds.push(where('status', '==', status))
-  if (category) conds.push(where('category', '==', category))
-  conds.push(orderBy('createdAt', 'desc'))
+// ── PRODUCTS (FREE LIMIT = 10; >10 REQUIRES VIP) ──────────────────────────────
+export async function countSellerProducts(sellerId) {
+  if (!sellerId) return 0
+  const snap = await getCountFromServer(query(collection(db, 'products'), where('sellerId', '==', sellerId)))
+  return snap.data().count
+}
 
-  const fetchLimit = search ? 100 : pageSize
+export async function listProducts({ category = '', province = '', shipping = '', search = '', sellerId = '', shopId = '', status = 'active', pageSize = 20, after = null } = {}) {
+  const conds = []
+  if (shopId) {
+    conds.push(where('shopId', '==', shopId))
+    if (status && status !== 'all') conds.push(where('status', '==', status))
+    conds.push(orderBy('createdAt', 'desc'))
+  } else if (sellerId) {
+    conds.push(where('sellerId', '==', sellerId))
+    if (status && status !== 'all') conds.push(where('status', '==', status))
+    conds.push(orderBy('createdAt', 'desc'))
+  } else {
+    if (status && status !== 'all') conds.push(where('status', '==', status))
+    if (shipping) conds.push(where('shippingMethods', 'array-contains', shipping))
+    else if (category) conds.push(where('category', '==', category))
+    else if (province) conds.push(where('province', '==', province))
+    if (!shipping && !category && !province && status === 'active') conds.push(orderBy('featured', 'desc'))
+    conds.push(orderBy('createdAt', 'desc'))
+  }
+
+  const needsClientFilter = Boolean(search || (shipping && (category || province)) || (category && province))
+  const fetchLimit = needsClientFilter ? Math.max(pageSize * 4, 80) : pageSize
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
-  const snap = await getDocs(query(collection(db, 'recipes'), ...conds))
+  const snap = await getDocs(query(collection(db, 'products'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+
+  if (shipping && category) items = items.filter(p => p.category === category)
+  if ((shipping || category) && province) items = items.filter(p => p.province === province)
   if (search) {
     const kw = norm(search)
-    items = items.filter(r => (r.searchText || norm(`${r.title} ${r.subtitle}`)).includes(kw))
+    items = items.filter(p => (p.searchText || norm(`${p.name} ${p.shopName}`)).includes(kw))
   }
+
   return {
     items,
     lastDoc: snap.docs[snap.docs.length - 1] || null,
@@ -370,134 +299,129 @@ export async function listRecipes({ category = '', search = '', authorId = '', s
   }
 }
 
-export async function getRecipeBySlugOrId(slugOrId) {
-  if (!slugOrId) return null
-  const byId = await getDoc(doc(db, 'recipes', slugOrId))
-  if (byId.exists()) return { id: byId.id, ...byId.data() }
-  const bySlug = await getDocs(query(collection(db, 'recipes'), where('slug', '==', slugOrId), limit(1)))
-  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
-  return null
+export async function getProduct(id) {
+  const snap = await getDoc(doc(db, 'products', id))
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null
 }
 
-export async function createRecipe(authorId, authorName, form) {
-  const baseSlug = slugify(form.title)
-  const dup = await getDoc(doc(db, 'recipes', baseSlug))
-  const slug = dup.exists() ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug
-  const ingredients = Array.isArray(form.ingredients)
-    ? form.ingredients
-    : String(form.ingredients || '').split('\n').map(s => s.trim()).filter(Boolean)
-  const steps = Array.isArray(form.steps)
-    ? form.steps
-    : String(form.steps || '').split('\n').map(s => s.trim()).filter(Boolean)
+export async function createProduct(sellerId, shop, form, autoActive = true, isVip = false) {
+  if (!isVip && sellerId && sellerId !== 'admin') {
+    const currentCount = await countSellerProducts(sellerId)
+    if (currentCount >= FREE_PRODUCT_LIMIT) {
+      throw new Error(`Tài khoản thường chỉ được đăng tối đa ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí. Vui lòng đăng ký VIP để đăng không giới hạn.`)
+    }
+  }
+
+  const price = form.priceNegotiable ? 0 : (parseInt(String(form.price || 0).replace(/\D/g, '')) || 0)
+  const originalPrice = parseInt(String(form.originalPrice || 0).replace(/\D/g, '')) || 0
+  const rawMethods = Array.isArray(form.shippingMethods) && form.shippingMethods.length
+    ? form.shippingMethods
+    : ['pickup', 'delivery']
+  const methods = [...new Set(rawMethods.map(m => (m === 'express' || m === 'standard') ? 'delivery' : m))]
   const tags = Array.isArray(form.tags)
     ? form.tags
     : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
 
-  await setDoc(doc(db, 'recipes', slug), {
-    title: String(form.title || '').trim(),
-    slug,
-    subtitle: String(form.subtitle || '').trim(),
-    category: form.category || 'com-bun-chao',
-    cookTime: String(form.cookTime || '30 phút').trim(),
+  const shopName = shop?.name || form.shopName || 'Nhà hàng chay'
+  const ref = await addDoc(collection(db, 'products'), {
+    sellerId,
+    shopId: shop?.id || sellerId,
+    shopName,
+    shopSlug: shop?.slug || null,
+    shopPhone: shop?.phone || form.shopPhone || '',
+    name: String(form.name || '').trim(),
+    description: String(form.description || '').trim(),
     images: (form.images || []).filter(u => typeof u === 'string' && u.startsWith('http')),
-    ingredients,
-    steps,
-    tips: String(form.tips || '').trim(),
-    contentHtml: form.contentHtml || '',
+    category: form.category || 'food',
+    unit: String(form.unit || '').trim(),
+    price,
+    originalPrice: originalPrice > price ? originalPrice : 0,
+    priceNegotiable: price === 0,
+    shippingMethods: methods, // ['pickup', 'delivery']
+    province: form.province || shop?.province || 'Chưa phân loại',
+    isVegan: form.isVegan !== false,
     tags,
-    authorId,
-    authorName: authorName || 'Thành viên',
-    commentCount: 0,
-    status: 'active',
-    searchText: norm(`${form.title} ${form.subtitle || ''} ${tags.join(' ')}`),
+    rating: 0,
+    reviewCount: 0,
+    soldCount: 0,
+    featured: false,
+    status: autoActive ? 'active' : 'pending',
+    searchText: norm(`${form.name} ${shopName} ${tags.join(' ')}`),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
-  return slug
+  return ref.id
 }
 
-export async function updateRecipe(id, data) {
+export async function updateProduct(id, data) {
   const upd = { ...data, updatedAt: serverTimestamp() }
-  if (data.title) upd.searchText = norm(`${data.title} ${data.subtitle || ''} ${(data.tags || []).join(' ')}`)
-  await updateDoc(doc(db, 'recipes', id), upd)
+  if (data.name !== undefined) {
+    upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
+  }
+  await updateDoc(doc(db, 'products', id), upd)
 }
 
-export async function deleteRecipe(id) {
-  await deleteDoc(doc(db, 'recipes', id))
+export async function deleteProduct(id) {
+  await deleteDoc(doc(db, 'products', id))
 }
 
-// ── ARTICLES (Tin tức Sức khoẻ · Dinh dưỡng · Nấu ăn) ────────────────────────
-export async function listArticles({ category = '', status = 'published', pageSize = 20 } = {}) {
-  const conds = []
-  if (status && status !== 'all') conds.push(where('status', '==', status))
-  conds.push(orderBy('createdAt', 'desc'))
-  conds.push(limit(pageSize))
-  const snap = await getDocs(query(collection(db, 'articles'), ...conds))
-  let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-  if (category) items = items.filter(a => a.category === category)
-  return items
-}
-
-export async function getArticleBySlugOrId(slugOrId) {
-  const byId = await getDoc(doc(db, 'articles', slugOrId))
-  if (byId.exists()) return { id: byId.id, ...byId.data() }
-  const bySlug = await getDocs(query(collection(db, 'articles'), where('slug', '==', slugOrId), limit(1)))
-  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
-  return null
-}
-
-export async function saveArticle(id, form) {
-  const slug = id || slugify(form.title) + '-' + Date.now().toString(36).slice(-4)
-  const tags = Array.isArray(form.tags)
-    ? form.tags
-    : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
-  await setDoc(doc(db, 'articles', slug), {
-    title: String(form.title || '').trim(),
-    slug,
-    summary: String(form.summary || '').trim(),
-    contentHtml: form.contentHtml || '',
-    category: form.category || 'suc-khoe-dinh-duong',
-    coverImage: form.coverImage || '',
-    tags,
-    authorName: form.authorName || 'Ban biên tập',
-    status: form.status || 'published',
-    createdAt: form.createdAt || serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }, { merge: true })
-  return slug
-}
-
-export async function deleteArticle(id) {
-  await deleteDoc(doc(db, 'articles', id))
-}
-
-// ── ORDERS (1-screen Shopee-lite: COD / Transfer) ─────────────────────────────
+// ── ORDERS (2-WAY QUOTE WORKFLOW: PICKUP FREE | DELIVERY QUOTE -> CONFIRM) ────
 function makeOrderCode() {
   const d = new Date()
   const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
   return `DH${ymd}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
 }
 
-export async function createOrder({ buyerId, buyerName, buyerPhone, buyerAddress, buyerNote = '', sellerId, sellerName, sellerPhone, items, shippingFee = 0, paymentMethod = 'cod', bankInfo = null }) {
+export async function createOrder({
+  buyerId, buyerName, buyerPhone, buyerAddress, buyerNote = '',
+  sellerId, shopId, shopName, shopPhone,
+  items, shippingMethod = 'delivery', // 'pickup' | 'delivery'
+  paymentMethod = 'cash',             // 'cash' | 'transfer'
+  bankInfo = null,
+}) {
   const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0)
-  const totalVnd = subtotal + (Number(shippingFee) || 0)
   const orderCode = makeOrderCode()
 
   const ref = await addDoc(collection(db, 'orders'), {
     orderCode,
     buyerId, buyerName, buyerPhone, buyerAddress, buyerNote,
-    sellerId, sellerName, sellerPhone: sellerPhone || '',
+    sellerId, shopId: shopId || sellerId, shopName, shopPhone: shopPhone || '',
     items,
     subtotal,
-    shippingFee: Number(shippingFee) || 0,
-    totalVnd,
-    paymentMethod,
+    shippingMethod, // pickup (miễn phí) | delivery (nhà hàng báo giá)
+    shippingFee: 0,
+    shippingQuoteNote: '',
+    totalVnd: subtotal,
+    paymentMethod,  // cash | transfer (các bên tự thoả thuận)
     bankInfo: paymentMethod === 'transfer' ? bankInfo : null,
     status: 'pending',
+    cancelReason: '',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
   return { orderId: ref.id, orderCode }
+}
+
+// Bước 2 (Giao tận nơi): Nhà hàng nhập phí giao hàng & gửi báo giá cho khách xác nhận
+export async function sendShippingQuote(orderId, subtotal, shippingFee, quoteNote = '') {
+  const fee = Math.max(0, parseInt(String(shippingFee || 0).replace(/\D/g, '')) || 0)
+  await updateDoc(doc(db, 'orders', orderId), {
+    shippingFee: fee,
+    shippingQuoteNote: String(quoteNote || '').trim(),
+    totalVnd: (Number(subtotal) || 0) + fee,
+    status: 'quoted',
+    quotedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+// Bước 3 (Giao tận nơi): Khách xác nhận đồng ý phí ship -> Nhà hàng chuẩn bị hàng
+export async function buyerConfirmShippingQuote(orderId) {
+  await updateDoc(doc(db, 'orders', orderId), {
+    status: 'preparing',
+    buyerConfirmedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
 }
 
 export async function listOrdersByBuyer(buyerId) {
@@ -515,9 +439,11 @@ export async function listAllOrdersAdmin(limitN = 150) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
-export async function updateOrderStatus(orderId, status, note = '') {
+export async function updateOrderStatus(orderId, status, cancelReason = '') {
   const upd = { status, updatedAt: serverTimestamp() }
-  if (note) upd.trackingNote = note
+  if (cancelReason) upd.cancelReason = cancelReason
+  if (status === 'shipping') upd.shippedAt = serverTimestamp()
+  if (status === 'completed') upd.completedAt = serverTimestamp()
   await updateDoc(doc(db, 'orders', orderId), upd)
 }
 
@@ -525,7 +451,7 @@ export async function deleteOrder(orderId) {
   await deleteDoc(doc(db, 'orders', orderId))
 }
 
-// ── COMMENTS & REVIEWS (Unified across Product, Restaurant, Recipe) ───────────
+// ── COMMENTS / REVIEWS ────────────────────────────────────────────────────────
 export async function listComments(targetType, targetId, limitN = 50) {
   const snap = await getDocs(query(
     collection(db, 'comments'),
@@ -543,28 +469,19 @@ export async function listAllCommentsAdmin(limitN = 120) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
-export async function createComment({ targetType, targetId, userId, userName, rating = null, content, images = [] }) {
-  // Check badwords nhẹ
+export async function createComment({ targetType, targetId, userId, userName, rating = 5, content, images = [] }) {
   const bw = await getBadwords()
   if (bw.enabled && bw.words?.length) {
     const lower = content.toLowerCase()
     const hit = bw.words.find(w => w && lower.includes(w.toLowerCase()))
     if (hit) throw new Error(`Nội dung chứa từ không phù hợp: "${hit}"`)
   }
-
   const ref = await addDoc(collection(db, 'comments'), {
-    targetType,
-    targetId,
-    userId,
-    userName: userName || 'Thành viên',
-    rating: rating ? parseInt(rating) : null,
-    content: content.trim(),
+    targetType, targetId, userId, userName: userName || 'Thành viên',
+    rating: parseInt(rating) || 5, content: content.trim(),
     images: (images || []).filter(u => typeof u === 'string' && u.startsWith('http')),
-    status: 'active',
-    createdAt: serverTimestamp(),
+    status: 'active', createdAt: serverTimestamp(),
   })
-
-  // Cập nhật số liệu tổng hợp cho mục tiêu
   await recalcTargetStats(targetType, targetId).catch(() => {})
   return ref.id
 }
@@ -576,28 +493,58 @@ export async function deleteComment(commentId, targetType, targetId) {
 
 async function recalcTargetStats(targetType, targetId) {
   const list = await listComments(targetType, targetId, 200)
+  const rated = list.filter(c => c.rating > 0)
+  const avg = rated.length ? Math.round((rated.reduce((s, c) => s + c.rating, 0) / rated.length) * 10) / 10 : 0
   if (targetType === 'product') {
-    const rated = list.filter(c => c.rating > 0)
-    const avg = rated.length ? Math.round((rated.reduce((s, c) => s + c.rating, 0) / rated.length) * 10) / 10 : 0
     await updateDoc(doc(db, 'products', targetId), { rating: avg, reviewCount: rated.length, updatedAt: serverTimestamp() })
-  } else if (targetType === 'restaurant') {
-    const rated = list.filter(c => c.rating > 0)
-    const avg = rated.length ? Math.round((rated.reduce((s, c) => s + c.rating, 0) / rated.length) * 10) / 10 : 0
-    await updateDoc(doc(db, 'restaurants', targetId), { avgRating: avg, reviewCount: rated.length, updatedAt: serverTimestamp() })
-  } else if (targetType === 'recipe') {
-    await updateDoc(doc(db, 'recipes', targetId), { commentCount: list.length, updatedAt: serverTimestamp() })
+  } else if (targetType === 'shop') {
+    await updateDoc(doc(db, 'shops', targetId), { avgRating: avg, reviewCount: rated.length, updatedAt: serverTimestamp() })
   }
 }
 
-// ── CONFIG: VIP FACEBOOK, GROUP TIPS, BADWORDS ────────────────────────────────
+// ── ARTICLES ──────────────────────────────────────────────────────────────────
+export async function listArticles({ status = 'published', pageSize = 20 } = {}) {
+  const conds = []
+  if (status && status !== 'all') conds.push(where('status', '==', status))
+  conds.push(orderBy('createdAt', 'desc'))
+  conds.push(limit(pageSize))
+  const snap = await getDocs(query(collection(db, 'articles'), ...conds))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+export async function getArticleBySlugOrId(slugOrId) {
+  const byId = await getDoc(doc(db, 'articles', slugOrId))
+  if (byId.exists()) return { id: byId.id, ...byId.data() }
+  const bySlug = await getDocs(query(collection(db, 'articles'), where('slug', '==', slugOrId), limit(1)))
+  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
+  return null
+}
+
+export async function saveArticle(id, form) {
+  const slug = id || slugify(form.title) + '-' + Date.now().toString(36).slice(-4)
+  const tags = Array.isArray(form.tags) ? form.tags : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+  await setDoc(doc(db, 'articles', slug), {
+    title: String(form.title || '').trim(), slug,
+    summary: String(form.summary || '').trim(), contentHtml: form.contentHtml || '',
+    category: 'suc-khoe-dinh-duong', coverImage: form.coverImage || '', tags,
+    authorName: form.authorName || 'Ban biên tập', status: form.status || 'published',
+    createdAt: form.createdAt || serverTimestamp(), updatedAt: serverTimestamp(),
+  }, { merge: true })
+  return slug
+}
+
+export async function deleteArticle(id) {
+  await deleteDoc(doc(db, 'articles', id))
+}
+
+// ── CONFIG & VIP ──────────────────────────────────────────────────────────────
 export async function getVipFbConfig() {
   try {
     const snap = await getDoc(doc(db, 'config', 'vip_facebook'))
     if (!snap.exists()) return DEFAULT_VIP_FB_CONFIG
     const d = snap.data()
     return {
-      ...DEFAULT_VIP_FB_CONFIG,
-      ...d,
+      ...DEFAULT_VIP_FB_CONFIG, ...d,
       pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing, ...(d.pricing || {}) },
       payment: { ...DEFAULT_VIP_FB_CONFIG.payment, ...(d.payment || {}) },
       messages: { ...DEFAULT_VIP_FB_CONFIG.messages, ...(d.messages || {}) },
@@ -632,7 +579,6 @@ export async function saveBadwords(words, enabled = true) {
   await setDoc(doc(db, 'config', 'badwords'), { words, enabled, updatedAt: serverTimestamp() }, { merge: true })
 }
 
-// ── VIP GROUP FACEBOOK CRUD ───────────────────────────────────────────────────
 export async function submitVipFbRequest(data) {
   const ref = await addDoc(collection(db, 'vip_fb_requests'), {
     hoTen: String(data.hoTen || '').trim(),
@@ -657,25 +603,90 @@ export async function getVipFbRequest(id) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null
 }
 
-// ── ADMIN COUNTS (getCountFromServer = siêu tiết kiệm lượt đọc Firestore) ─────
+
+// ── VIP MEMBER WEBSITE (>10 SẢN PHẨM) — TÁCH BIỆT HOÀN TOÀN VIP FACEBOOK ─────
+export async function getVipSellerConfig() {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'vip_seller'))
+    if (!snap.exists()) return DEFAULT_VIP_SELLER_CONFIG
+    const d = snap.data()
+    return {
+      ...DEFAULT_VIP_SELLER_CONFIG, ...d,
+      pricing: { ...DEFAULT_VIP_SELLER_CONFIG.pricing, ...(d.pricing || {}) },
+      payment: { ...DEFAULT_VIP_SELLER_CONFIG.payment, ...(d.payment || {}) },
+    }
+  } catch { return DEFAULT_VIP_SELLER_CONFIG }
+}
+
+export async function saveVipSellerConfig(data) {
+  await setDoc(doc(db, 'config', 'vip_seller'), { ...data, updatedAt: serverTimestamp() }, { merge: true })
+}
+
+export async function submitVipSellerRequest(data) {
+  const ref = await addDoc(collection(db, 'vip_seller_requests'), {
+    userId: data.userId,
+    userName: String(data.userName || '').trim(),
+    userEmail: String(data.userEmail || '').trim(),
+    shopName: String(data.shopName || '').trim(),
+    phone: String(data.phone || '').trim(),
+    duration: data.duration || '1thang',
+    price: Number(data.price) || 0,
+    billUrl: data.billUrl || '',
+    note: String(data.note || '').trim(),
+    status: 'pending',
+    adminReply: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+  return ref.id
+}
+
+export async function listMyVipSellerRequests(userId) {
+  if (!userId) return []
+  const snap = await getDocs(query(collection(db, 'vip_seller_requests'), where('userId', '==', userId), limit(20)))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+}
+
+export async function listAllVipSellerRequests() {
+  const snap = await getDocs(query(collection(db, 'vip_seller_requests'), orderBy('createdAt', 'desc'), limit(100)))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+export async function resolveVipSellerRequest(req, approved, expiryDate = null, reply = '') {
+  await updateDoc(doc(db, 'vip_seller_requests', req.id), {
+    status: approved ? 'approved' : 'rejected',
+    adminReply: reply,
+    updatedAt: serverTimestamp(),
+  })
+  if (approved && req.userId) {
+    const { Timestamp } = await import('firebase/firestore')
+    await updateDoc(doc(db, 'users', req.userId), {
+      isVip: true,
+      vipExpiry: expiryDate ? Timestamp.fromDate(new Date(expiryDate)) : null,
+      updatedAt: serverTimestamp(),
+    })
+  }
+}
+
+// ── ADMIN OVERVIEW COUNTS ─────────────────────────────────────────────────────
 export async function getAdminOverviewCounts() {
-  const [products, pendingProducts, restaurants, recipes, articles, orders, pendingOrders, users, vipMembers, pendingVipReqs, claims] = await Promise.all([
+  const [products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims] = await Promise.all([
     getCountFromServer(collection(db, 'products')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'products'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
-    getCountFromServer(collection(db, 'restaurants')).then(s => s.data().count).catch(() => 0),
-    getCountFromServer(collection(db, 'recipes')).then(s => s.data().count).catch(() => 0),
+    getCountFromServer(collection(db, 'shops')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(collection(db, 'articles')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(collection(db, 'orders')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'orders'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
     getCountFromServer(collection(db, 'users')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(collection(db, 'vip_facebook_members')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'vip_fb_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
+    getCountFromServer(query(collection(db, 'vip_seller_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'claim_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
   ])
-  return { products, pendingProducts, restaurants, recipes, articles, orders, pendingOrders, users, vipMembers, pendingVipReqs, claims }
+  return { products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims }
 }
 
-// ── BULK FILE PARSER (JSON / RFC4180 CSV / XLSX) ──────────────────────────────
+// ── BULK PARSER ───────────────────────────────────────────────────────────────
 function parseCSVLine(line) {
   const out = []
   let cur = '', inQuotes = false

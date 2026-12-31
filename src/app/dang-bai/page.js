@@ -2,325 +2,267 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
-import { getShopByUid, createProduct, createRestaurant, createRecipe } from '@/lib/db'
-import { PROVINCES, PRODUCT_CATS, DELIVERY_MODES, RESTAURANT_TYPES, RECIPE_CATS, MENU_CATS } from '@/lib/constants'
+import { getMyShop, countSellerProducts, createProduct, saveShopProfile } from '@/lib/db'
+import {
+  PROVINCES, PRODUCT_CATS, SHIPPING_METHODS, SHOP_TYPES, VEGAN_TYPES, MENU_CATS,
+  FREE_PRODUCT_LIMIT, PLATFORM_DISCLAIMER, isUserVip,
+} from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
-const inp = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-green-500'
-const lbl = 'block text-xs font-bold text-gray-600 uppercase mb-1'
+const inp = 'w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600'
+const lbl = 'block text-xs font-bold text-zinc-600 uppercase mb-1'
 
-export default function DangBaiHubPage() {
+export default function DangBaiPage() {
   const { user, profile, loading } = useAuth()
-  const [tab, setTab]   = useState('product') // product | restaurant | recipe
-  const [shop, setShop] = useState(null)
+  const [tab, setTab]       = useState('product')
+  const [shop, setShop]     = useState(null)
+  const [prodCount, setCnt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [err, setErr]       = useState('')
-  const [done, setDone]     = useState(null) // { href, title }
+  const [done, setDone]     = useState(null)
 
-  // 1. Product form
+  const vip = isUserVip(profile)
+  const reachedLimit = !vip && prodCount >= FREE_PRODUCT_LIMIT
+
   const [pForm, setPForm] = useState({
     name: '', category: 'food', price: '', originalPrice: '', unit: '',
-    shippingFee: '0', deliveryMode: 'both', province: '', description: '',
-    tags: '', sellerPhone: '', images: [], isVegan: true,
+    shippingMethods: ['pickup', 'delivery'],
+    province: '', description: '', tags: '', shopPhone: '', images: [], isVegan: true,
   })
-  // 2. Restaurant form (1-screen, NO lat/lng required!)
-  const [rForm, setRForm] = useState({
-    name: '', address: '', province: '', phone: '', zalo: '', hours: '07:00 - 21:00',
-    type: 'thuần chay', priceRange: '2', description: '', facebookPage: '',
-    images: [], menuPhotos: [],
-    sampleMenu: [{ name: '', price: '', category: 'Món chính' }],
-  })
-  // 3. Recipe form
-  const [cForm, setCForm] = useState({
-    title: '', subtitle: '', category: 'com-bun-chao', cookTime: '30 phút',
-    ingredients: '', steps: '', tips: '', tags: '', images: [],
+
+  const [sForm, setSForm] = useState({
+    name: '', type: 'restaurant', veganType: 'thuần chay', address: '', province: '',
+    phone: '', hours: '07:00 - 21:00', bio: '',
+    pickupAvailable: true, deliveryAvailable: true,
+    images: [], menuPhotos: [], sampleMenu: [{ name: '', price: '', category: 'Món chính' }],
   })
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('tab')
-    if (['product', 'restaurant', 'recipe'].includes(t)) setTab(t)
+    if (new URLSearchParams(window.location.search).get('tab') === 'shop') setTab('shop')
   }, [])
 
   useEffect(() => {
     if (!user) return
-    getShopByUid(user.uid).then(s => {
-      setShop(s)
-      if (s) setPForm(p => ({ ...p, province: p.province || s.province || '', sellerPhone: p.sellerPhone || s.phone || '' }))
-    }).catch(() => {})
+    Promise.all([
+      getMyShop(user.uid).catch(() => null),
+      countSellerProducts(user.uid).catch(() => 0),
+    ]).then(([s, cnt]) => {
+      setShop(s); setCnt(cnt)
+      if (s) setPForm(p => ({ ...p, province: p.province || s.province || '', shopPhone: p.shopPhone || s.phone || '' }))
+    })
   }, [user])
 
-  if (loading) return <div className="p-10 text-center text-gray-400">⏳ Đang tải...</div>
+  if (loading) return <div className="p-10 text-center text-zinc-400">⏳ Đang tải...</div>
   if (!user) return (
-    <div className="max-w-md mx-auto p-6 mt-8 bg-white rounded-3xl border border-green-100 text-center space-y-3">
+    <div className="max-w-md mx-auto p-6 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-3">
       <div className="text-4xl">🔒</div>
-      <h1 className="font-black text-lg">Đăng nhập để đăng bài</h1>
-      <p className="text-sm text-gray-500">Đăng sản phẩm chay, thêm quán chay hoặc chia sẻ công thức nấu chay miễn phí.</p>
-      <Link href="/dang-nhap" className="inline-block bg-green-600 text-white font-extrabold text-sm px-6 py-2.5 rounded-full">
-        Đăng nhập ngay
-      </Link>
+      <h1 className="font-black text-lg text-purple-950">Đăng nhập để đăng bán</h1>
+      <p className="text-sm text-zinc-500">Mỗi thành viên được đăng miễn phí tối đa {FREE_PRODUCT_LIMIT} sản phẩm chay — 0đ hoa hồng.</p>
+      <Link href="/dang-nhap" className="inline-block bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-full">Đăng nhập ngay</Link>
     </div>
   )
 
+  function toggleShip(val) {
+    setPForm(p => {
+      const has = p.shippingMethods.includes(val)
+      const next = has ? p.shippingMethods.filter(x => x !== val) : [...p.shippingMethods, val]
+      return { ...p, shippingMethods: next.length ? next : [val] }
+    })
+  }
+
   async function submitProduct(e) {
     e.preventDefault(); setErr('')
+    if (reachedLimit) return setErr(`Bạn đã đạt giới hạn ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí. Vui lòng đăng ký VIP để đăng thêm.`)
     if (!pForm.name.trim()) return setErr('Vui lòng nhập tên sản phẩm')
-    if (!pForm.images.length) return setErr('Vui lòng tải lên ít nhất 1 ảnh sản phẩm')
+    if (!pForm.images.length) return setErr('Vui lòng thêm ít nhất 1 ảnh sản phẩm')
     if (!pForm.province) return setErr('Vui lòng chọn tỉnh / thành phố')
     setSaving(true)
     try {
       const id = await createProduct(user.uid, shop, {
         ...pForm,
-        sellerName: shop?.name || profile?.displayName || user.displayName || 'Người bán',
-        sellerPhone: pForm.sellerPhone || shop?.phone || profile?.phone || '',
-      }, true)
+        shopName: shop?.name || profile?.displayName || user.displayName || 'Nhà hàng chay',
+        shopPhone: pForm.shopPhone || shop?.phone || profile?.phone || '',
+      }, true, vip)
+      setCnt(c => c + 1)
       setDone({ href: `/san-pham/${id}`, title: 'Đăng sản phẩm chay thành công!' })
     } catch (ex) { setErr(ex.message) }
     setSaving(false)
   }
 
-  async function submitRestaurant(e) {
+  async function submitShop(e) {
     e.preventDefault(); setErr('')
-    if (!rForm.name.trim() || !rForm.address.trim() || !rForm.province) {
-      return setErr('Vui lòng nhập tên quán, địa chỉ và tỉnh thành')
-    }
+    if (!sForm.name.trim() || !sForm.province) return setErr('Vui lòng nhập tên nhà hàng/shop và tỉnh thành')
     setSaving(true)
     try {
-      const res = await createRestaurant({
-        ...rForm,
-        sampleMenu: rForm.sampleMenu
-          .filter(m => m.name.trim())
-          .map(m => ({ name: m.name.trim(), price: parseInt(String(m.price).replace(/\D/g, '')) || 0, category: m.category || 'Món chính' })),
-      }, user.uid)
-      setDone({ href: `/quan-an/${res.slug}`, title: 'Thêm quán chay thành công!' })
-    } catch (ex) { setErr(ex.message) }
-    setSaving(false)
-  }
-
-  async function submitRecipe(e) {
-    e.preventDefault(); setErr('')
-    if (!cForm.title.trim()) return setErr('Vui lòng nhập tên món chay')
-    if (!cForm.ingredients.trim() || !cForm.steps.trim()) return setErr('Vui lòng nhập nguyên liệu và các bước nấu')
-    setSaving(true)
-    try {
-      const slug = await createRecipe(user.uid, profile?.displayName || user.displayName, cForm)
-      setDone({ href: `/mon-chay/${slug}`, title: 'Chia sẻ công thức món chay thành công!' })
+      const saved = await saveShopProfile(shop?.id || user.uid, user.uid, { ...sForm, logo: sForm.images[0] || '' })
+      setShop(saved)
+      setDone({ href: `/shop/${saved.slug}`, title: 'Lưu nhà hàng / gian hàng thành công!' })
     } catch (ex) { setErr(ex.message) }
     setSaving(false)
   }
 
   if (done) return (
-    <div className="max-w-md mx-auto p-8 mt-8 bg-white rounded-3xl border border-green-100 text-center space-y-4">
+    <div className="max-w-md mx-auto p-8 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-4">
       <div className="text-5xl">🎉</div>
-      <h2 className="font-black text-xl text-green-700">{done.title}</h2>
+      <h2 className="font-black text-xl text-purple-700">{done.title}</h2>
       <div className="flex flex-col gap-2">
-        <Link href={done.href} className="w-full py-3 rounded-xl bg-green-600 text-white font-black text-sm">Xem bài vừa đăng →</Link>
-        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">Đăng bài khác</button>
+        <Link href={done.href} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm">Xem ngay →</Link>
+        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-bold text-sm">Đăng thêm</button>
       </div>
     </div>
   )
 
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-5 space-y-4">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-black text-gray-900">➕ Đăng Bài Lên Cộng Đồng</h1>
-        <p className="text-xs text-gray-500">Chọn 1 trong 3 mục bên dưới — đăng nhanh trên 1 màn hình</p>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-purple-950">➕ Đăng Bán Trên Chợ Chay</h1>
+          <p className="text-xs text-zinc-500">Web không thu phí giao dịch — đăng miễn phí tối đa {FREE_PRODUCT_LIMIT} sản phẩm</p>
+        </div>
+        <span className={`text-xs font-black px-3 py-1.5 rounded-full ${vip ? 'bg-yellow-300 text-purple-950' : reachedLimit ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-800'}`}>
+          {vip ? '⭐ Tài khoản VIP · Không giới hạn' : `📦 Đã đăng: ${prodCount} / ${FREE_PRODUCT_LIMIT} SP miễn phí`}
+        </span>
       </div>
 
-      {/* 3 Pillar Tabs */}
-      <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-green-100">
-        {[
-          ['product', '🛒 Sản phẩm chay'],
-          ['restaurant', '🍽️ Quán chay'],
-          ['recipe', '🍳 Món chay'],
-        ].map(([k, l]) => (
+      <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl border border-purple-100">
+        {[['product', '🛍️ Đăng Sản Phẩm Chay'], ['shop', '🏪 Hồ Sơ Nhà Hàng / Shop']].map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setErr('') }}
-            className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${tab === k ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 hover:bg-green-50'}`}>
+            className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-purple-50'}`}>
             {l}
           </button>
         ))}
       </div>
 
-      {err && <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-bold px-4 py-3 rounded-xl">❌ {err}</div>}
+      {err && <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold px-4 py-3 rounded-xl">❌ {err}</div>}
 
-      {/* TAB 1: SẢN PHẨM CHAY */}
+      {/* TAB 1: PRODUCT */}
       {tab === 'product' && (
-        <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-green-100 p-4 sm:p-5 space-y-4">
-          {!shop && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
-              <span>💡 Mẹo: Thiết lập gian hàng để có trang <strong>/shop/ten-shop</strong> và nhận chuyển khoản tự động.</span>
-              <Link href="/dashboard?tab=shop" className="font-black text-amber-800 underline flex-shrink-0">Tạo shop →</Link>
-            </div>
-          )}
-          <ImagePicker value={pForm.images} onChange={v => setPForm(p => ({ ...p, images: v }))} max={5} folder="products" label="Ảnh sản phẩm *" />
-          <div>
-            <label className={lbl}>Tên sản phẩm *</label>
-            <input value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Chả lụa chay lá chuối 500g" className={inp} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={lbl}>Danh mục</label>
-              <select value={pForm.category} onChange={e => setPForm(p => ({ ...p, category: e.target.value }))} className={inp}>
-                {PRODUCT_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Tỉnh / Thành phố *</label>
-              <select value={pForm.province} onChange={e => setPForm(p => ({ ...p, province: e.target.value }))} required className={inp}>
-                <option value="">-- Chọn tỉnh thành --</option>
-                {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
+        reachedLimit ? (
+          <div className="bg-white rounded-3xl border-2 border-purple-300 p-6 sm:p-8 text-center space-y-4 shadow-sm">
+            <div className="text-5xl">⭐</div>
+            <h2 className="font-black text-xl text-purple-950">Bạn đã đăng đủ {FREE_PRODUCT_LIMIT} / {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
+            <p className="text-sm text-zinc-600 max-w-md mx-auto leading-relaxed">
+              Để đăng trên {FREE_PRODUCT_LIMIT} sản phẩm không giới hạn số lượng, vui lòng đăng ký nâng cấp <strong>Thành viên VIP</strong>. Bạn cũng có thể xoá bớt sản phẩm cũ trong Kênh người bán.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
+              <Link href="/nang-cap-vip" className="px-6 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+                ⭐ Đăng ký VIP (Không giới hạn SP) →
+              </Link>
+              <Link href="/dashboard?tab=products" className="px-5 py-3 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-sm">
+                Quản lý {prodCount} sản phẩm cũ
+              </Link>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+        ) : (
+          <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
+            {!shop && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
+                <span>💡 Mẹo: Tạo hồ sơ Nhà hàng / Shop để khách xem địa chỉ ghé lấy miễn phí &amp; số TK chuyển khoản.</span>
+                <button type="button" onClick={() => setTab('shop')} className="font-black text-purple-700 underline flex-shrink-0">Tạo ngay →</button>
+              </div>
+            )}
+
+            <ImagePicker value={pForm.images} onChange={v => setPForm(p => ({ ...p, images: v }))} max={5} folder="products" label="Ảnh sản phẩm *" />
+
             <div>
-              <label className={lbl}>Giá bán (VNĐ)</label>
-              <input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value }))} inputMode="numeric" placeholder="65000 (0=Thoả thuận)" className={inp} />
+              <label className={lbl}>Tên sản phẩm chay *</label>
+              <input value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Bún Huế Chay, Chả Lụa Chay 500g..." className={inp} />
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={lbl}>Danh mục</label>
+                <select value={pForm.category} onChange={e => setPForm(p => ({ ...p, category: e.target.value }))} className={inp}>
+                  {PRODUCT_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={lbl}>Tỉnh / Thành phố *</label>
+                <select value={pForm.province} onChange={e => setPForm(p => ({ ...p, province: e.target.value }))} required className={inp}>
+                  <option value="">-- Chọn tỉnh thành --</option>
+                  {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div><label className={lbl}>Giá bán (VNĐ)</label><input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value }))} inputMode="numeric" placeholder="55000" className={inp} /></div>
+              <div><label className={lbl}>Giá gốc</label><input value={pForm.originalPrice} onChange={e => setPForm(p => ({ ...p, originalPrice: e.target.value }))} inputMode="numeric" placeholder="65000" className={inp} /></div>
+              <div><label className={lbl}>Đơn vị</label><input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="phần, gói, hộp" className={inp} /></div>
+            </div>
+
+            {/* 2 Hình thức giao nhận */}
+            <div className="bg-purple-50/60 border border-purple-100 rounded-2xl p-3.5 space-y-2.5">
+              <label className={lbl + ' text-purple-900'}>🚚 Hình thức giao nhận hỗ trợ *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {SHIPPING_METHODS.map(m => {
+                  const on = pForm.shippingMethods.includes(m.value)
+                  return (
+                    <button key={m.value} type="button" onClick={() => toggleShip(m.value)}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${on ? 'border-purple-600 bg-white shadow-sm' : 'border-purple-100 bg-white/50 opacity-65'}`}>
+                      <p className="text-xs font-extrabold text-purple-950">{m.icon} {m.label}</p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">{m.desc}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
             <div>
-              <label className={lbl}>Giá gốc</label>
-              <input value={pForm.originalPrice} onChange={e => setPForm(p => ({ ...p, originalPrice: e.target.value }))} inputMode="numeric" placeholder="75000" className={inp} />
+              <label className={lbl}>SĐT / Zalo nhận đơn</label>
+              <input value={pForm.shopPhone} onChange={e => setPForm(p => ({ ...p, shopPhone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} />
             </div>
+
             <div>
-              <label className={lbl}>Đơn vị</label>
-              <input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="gói, chai, hộp..." className={inp} />
+              <label className={lbl}>Mô tả sản phẩm</label>
+              <textarea value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} rows={4} placeholder="Thành phần thuần chay, bảo quản, hạn sử dụng..." className={inp + ' resize-none'} />
             </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className={lbl}>Giao hàng</label>
-              <select value={pForm.deliveryMode} onChange={e => setPForm(p => ({ ...p, deliveryMode: e.target.value }))} className={inp}>
-                {DELIVERY_MODES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
+
+            <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-[11px] text-zinc-600 leading-relaxed">
+              ⚖️ <strong>Cam kết người bán:</strong> {PLATFORM_DISCLAIMER.short}{' '}
+              <Link href="/quy-dinh" className="text-purple-700 font-bold underline">Xem quy định</Link>
             </div>
-            <div>
-              <label className={lbl}>Phí ship (0=Miễn phí)</label>
-              <input value={pForm.shippingFee} onChange={e => setPForm(p => ({ ...p, shippingFee: e.target.value }))} inputMode="numeric" placeholder="0" className={inp} />
-            </div>
-            <div>
-              <label className={lbl}>SĐT / Zalo bán hàng</label>
-              <input value={pForm.sellerPhone} onChange={e => setPForm(p => ({ ...p, sellerPhone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} />
-            </div>
-          </div>
-          <div>
-            <label className={lbl}>Mô tả sản phẩm</label>
-            <textarea value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} rows={4} placeholder="Thành phần thuần chay, hạn sử dụng, cách bảo quản..." className={inp + ' resize-none'} />
-          </div>
-          <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-black text-sm">
-            {saving ? '⏳ Đang đăng...' : '🛒 Đăng sản phẩm chay'}
-          </button>
-        </form>
+
+            <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 disabled:opacity-40 text-white font-black text-sm shadow-md">
+              {saving ? '⏳ Đang đăng...' : '🛍️ Đăng Sản Phẩm Lên Sàn'}
+            </button>
+          </form>
+        )
       )}
 
-      {/* TAB 2: QUÁN CHAY */}
-      {tab === 'restaurant' && (
-        <form onSubmit={submitRestaurant} className="bg-white rounded-2xl border border-green-100 p-4 sm:p-5 space-y-4">
-          <ImagePicker value={rForm.images} onChange={v => setRForm(p => ({ ...p, images: v }))} max={4} folder="restaurants" label="Ảnh quán / món ăn" />
+      {/* TAB 2: SHOP / RESTAURANT */}
+      {tab === 'shop' && (
+        <form onSubmit={submitShop} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
+          <ImagePicker value={sForm.images} onChange={v => setSForm(p => ({ ...p, images: v }))} max={1} folder="shops" label="Logo / Ảnh Nhà hàng - Shop" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2">
-              <label className={lbl}>Tên quán chay *</label>
-              <input value={rForm.name} onChange={e => setRForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Quán Chay Bình An" className={inp} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className={lbl}>Địa chỉ chi tiết *</label>
-              <input value={rForm.address} onChange={e => setRForm(p => ({ ...p, address: e.target.value }))} required placeholder="76 Thủ Khoa Huân, Sơn Trà" className={inp} />
-              <p className="text-[11px] text-gray-400 mt-1">Không cần nhập toạ độ — hệ thống tự tạo nút Chỉ đường Google Maps từ địa chỉ.</p>
-            </div>
-            <div>
-              <label className={lbl}>Tỉnh / Thành phố *</label>
-              <select value={rForm.province} onChange={e => setRForm(p => ({ ...p, province: e.target.value }))} required className={inp}>
-                <option value="">-- Chọn tỉnh thành --</option>
-                {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Loại hình chay</label>
-              <select value={rForm.type} onChange={e => setRForm(p => ({ ...p, type: e.target.value }))} className={inp}>
-                {RESTAURANT_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Số điện thoại / Zalo</label>
-              <input value={rForm.phone} onChange={e => setRForm(p => ({ ...p, phone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} />
-            </div>
-            <div>
-              <label className={lbl}>Giờ mở cửa</label>
-              <input value={rForm.hours} onChange={e => setRForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} />
-            </div>
+            <div className="sm:col-span-2"><label className={lbl}>Tên Nhà hàng / Gian hàng *</label><input value={sForm.name} onChange={e => setSForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Veggie Saigon" className={inp} /></div>
+            <div><label className={lbl}>Mô hình</label><select value={sForm.type} onChange={e => setSForm(p => ({ ...p, type: e.target.value }))} className={inp}>{SHOP_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
+            <div><label className={lbl}>Loại chay</label><select value={sForm.veganType} onChange={e => setSForm(p => ({ ...p, veganType: e.target.value }))} className={inp}>{VEGAN_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
+            <div className="sm:col-span-2"><label className={lbl}>Địa chỉ quán / nơi nhận hàng *</label><input value={sForm.address} onChange={e => setSForm(p => ({ ...p, address: e.target.value }))} required placeholder="76 Thủ Khoa Huân, Sơn Trà" className={inp} /></div>
+            <div><label className={lbl}>Tỉnh / Thành phố *</label><select value={sForm.province} onChange={e => setSForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
+            <div><label className={lbl}>SĐT / Zalo *</label><input value={sForm.phone} onChange={e => setSForm(p => ({ ...p, phone: e.target.value }))} required inputMode="tel" placeholder="0901234567" className={inp} /></div>
+            <div className="sm:col-span-2"><label className={lbl}>Giờ mở cửa</label><input value={sForm.hours} onChange={e => setSForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} /></div>
           </div>
 
-          {/* Menu tham khảo */}
-          <div className="border-t border-gray-100 pt-3 space-y-2.5">
+          <div className="border-t border-purple-50 pt-3 space-y-2">
             <div className="flex items-center justify-between">
-              <label className={lbl + ' mb-0'}>📋 Menu tham khảo (món tiêu biểu)</label>
-              <button type="button" onClick={() => setRForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: '', category: 'Món chính' }] }))}
-                className="text-xs font-extrabold text-green-700 hover:underline">+ Thêm món</button>
+              <label className={lbl + ' mb-0'}>📋 Menu tham khảo tại nhà hàng (tuỳ chọn)</label>
+              <button type="button" onClick={() => setSForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: '', category: 'Món chính' }] }))} className="text-xs font-extrabold text-purple-700">+ Thêm món</button>
             </div>
-            {rForm.sampleMenu.map((m, idx) => (
+            {sForm.sampleMenu.map((m, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2">
-                <input value={m.name} onChange={e => setRForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))}
-                  placeholder="Tên món (VD: Phở chay)" className={inp + ' col-span-6'} />
-                <input value={m.price} onChange={e => setRForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))}
-                  placeholder="Giá (45000)" inputMode="numeric" className={inp + ' col-span-3'} />
-                <select value={m.category} onChange={e => setRForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))}
-                  className={inp + ' col-span-3 px-2'}>
-                  {MENU_CATS.map(c => <option key={c}>{c}</option>)}
-                </select>
+                <input value={m.name} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))} placeholder="Tên món" className={inp + ' col-span-6'} />
+                <input value={m.price} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))} placeholder="Giá" className={inp + ' col-span-3'} />
+                <select value={m.category} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))} className={inp + ' col-span-3 px-2'}>{MENU_CATS.map(c => <option key={c}>{c}</option>)}</select>
               </div>
             ))}
           </div>
 
-          <ImagePicker value={rForm.menuPhotos} onChange={v => setRForm(p => ({ ...p, menuPhotos: v }))} max={4} folder="menus" label="Ảnh chụp tờ menu thực tế (tuỳ chọn)" />
+          <ImagePicker value={sForm.menuPhotos} onChange={v => setSForm(p => ({ ...p, menuPhotos: v }))} max={4} folder="menus" label="Ảnh chụp thực đơn (tuỳ chọn)" />
+          <textarea value={sForm.bio} onChange={e => setSForm(p => ({ ...p, bio: e.target.value }))} rows={3} placeholder="Giới thiệu nhà hàng..." className={inp + ' resize-none'} />
 
-          <div>
-            <label className={lbl}>Giới thiệu quán</label>
-            <textarea value={rForm.description} onChange={e => setRForm(p => ({ ...p, description: e.target.value }))} rows={3} placeholder="Không gian, món ngon nổi bật..." className={inp + ' resize-none'} />
-          </div>
-          <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-black text-sm">
-            {saving ? '⏳ Đang lưu...' : '🍽️ Đăng quán chay'}
-          </button>
-        </form>
-      )}
-
-      {/* TAB 3: MÓN CHAY / CÔNG THỨC */}
-      {tab === 'recipe' && (
-        <form onSubmit={submitRecipe} className="bg-white rounded-2xl border border-green-100 p-4 sm:p-5 space-y-4">
-          <ImagePicker value={cForm.images} onChange={v => setCForm(p => ({ ...p, images: v }))} max={4} folder="recipes" label="Ảnh món ăn thành phẩm" />
-          <div>
-            <label className={lbl}>Tên món chay *</label>
-            <input value={cForm.title} onChange={e => setCForm(p => ({ ...p, title: e.target.value }))} required placeholder="VD: Bún Huế Chay Nước Dùng Rau Củ" className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Mô tả ngắn</label>
-            <input value={cForm.subtitle} onChange={e => setCForm(p => ({ ...p, subtitle: e.target.value }))} placeholder="Thuần chay không ngũ vị tân, nước dùng ngọt thanh..." className={inp} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={lbl}>Nhóm món</label>
-              <select value={cForm.category} onChange={e => setCForm(p => ({ ...p, category: e.target.value }))} className={inp}>
-                {RECIPE_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Thời gian nấu</label>
-              <input value={cForm.cookTime} onChange={e => setCForm(p => ({ ...p, cookTime: e.target.value }))} placeholder="30 phút" className={inp} />
-            </div>
-          </div>
-          <div>
-            <label className={lbl}>Nguyên liệu (mỗi dòng 1 nguyên liệu) *</label>
-            <textarea value={cForm.ingredients} onChange={e => setCForm(p => ({ ...p, ingredients: e.target.value }))} rows={5} required
-              placeholder={'2 bìa đậu hũ trắng\n200g nấm đùi gà\n2 muỗng nước tương chay\n1 củ cà rốt'} className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Các bước làm (mỗi dòng 1 bước) *</label>
-            <textarea value={cForm.steps} onChange={e => setCForm(p => ({ ...p, steps: e.target.value }))} rows={5} required
-              placeholder={'Sơ chế nấm và rau củ, rửa sạch cắt miếng vừa ăn.\nPhi thơm gừng/sả, xào săn nấm với nước tương.\nNấu nước dùng 30 phút rồi nêm vừa ăn.'} className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Mẹo nhỏ (tuỳ chọn)</label>
-            <input value={cForm.tips} onChange={e => setCForm(p => ({ ...p, tips: e.target.value }))} placeholder="VD: Nướng sơ gừng giúp nước dùng thơm hơn..." className={inp} />
-          </div>
-          <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-black text-sm">
-            {saving ? '⏳ Đang đăng...' : '🍳 Chia sẻ công thức món chay'}
+          <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow-md">
+            {saving ? '⏳ Đang lưu...' : '🏪 Lưu Hồ Sơ Nhà Hàng / Shop'}
           </button>
         </form>
       )}

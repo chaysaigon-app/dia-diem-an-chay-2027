@@ -31,21 +31,5 @@ export async function uploadToCloudinary(file, folder = 'general') {
     throw new Error(err.error?.message || 'Upload ảnh thất bại')
   }
   const data = await res.json()
-  return {
-    url: data.secure_url,
-    publicId: data.public_id,
-    width: data.width,
-    height: data.height,
-  }
-}
-
-export async function uploadMultiple(files, folder = 'general', onProgress) {
-  const arr = Array.from(files || []).slice(0, 8)
-  const urls = []
-  for (let i = 0; i < arr.length; i++) {
-    const { url } = await uploadToCloudinary(arr[i], folder)
-    urls.push(url)
-    onProgress?.({ current: i + 1, total: arr.length })
-  }
-  return urls
+  return { url: data.secure_url, publicId: data.public_id }
 }

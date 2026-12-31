@@ -1,141 +1,156 @@
 import Link from 'next/link'
-import { PRODUCT_CAT_MAP, RECIPE_CAT_MAP, ARTICLE_CAT_MAP, fmtVnd, buildMapsDir, isOpenNow } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, fmtVnd, buildMapsDir, isOpenNow } from '@/lib/constants'
 
 export function ProductCard({ p }) {
   const thumb = p.images?.[0]
   const hasDiscount = p.originalPrice > p.price && p.price > 0
+  const discountPct = hasDiscount ? Math.round((1 - p.price / p.originalPrice) * 100) : 0
+  const rawMethods = p.shippingMethods || ['pickup', 'delivery']
+  const hasPickup   = rawMethods.includes('pickup')
+  const hasDelivery = rawMethods.includes('delivery') || rawMethods.includes('express') || rawMethods.includes('standard')
+
   return (
     <Link href={`/san-pham/${p.id}`}
-      className="group bg-white rounded-2xl border border-green-100 hover:border-green-300 hover:shadow-md transition-all overflow-hidden flex flex-col">
-      <div className="relative aspect-square bg-green-50 overflow-hidden">
+      className="group bg-white rounded-xl border border-purple-100/80 hover:border-purple-500 hover:shadow-lg hover:shadow-purple-500/10 hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col">
+      <div className="relative aspect-square bg-purple-50/60 overflow-hidden">
         {thumb ? (
           <img src={thumb} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl">🌿</div>
+          <div className="w-full h-full flex items-center justify-center text-4xl">🪷</div>
         )}
         {p.featured && (
-          <span className="absolute top-2 left-2 bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow">★ Nổi bật</span>
+          <span className="absolute top-1.5 left-0 bg-cta-gradient text-white text-[10px] font-black px-2 py-0.5 rounded-r-full shadow">
+            ★ Nổi bật
+          </span>
         )}
-        {hasDiscount && (
-          <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
-            -{Math.round((1 - p.price / p.originalPrice) * 100)}%
+        {discountPct > 0 && (
+          <span className="absolute top-0 right-0 bg-yellow-300 text-rose-600 text-[10px] font-black px-1.5 py-1 rounded-bl-xl leading-none shadow-sm">
+            -{discountPct}%
+          </span>
+        )}
+        {hasDelivery && (
+          <span className="absolute bottom-1.5 left-1.5 bg-purple-950/85 backdrop-blur-sm text-yellow-300 text-[9px] font-black px-1.5 py-0.5 rounded">
+            🚚 Giao tận nơi
           </span>
         )}
       </div>
-      <div className="p-3 flex-1 flex flex-col">
-        <span className="text-[10px] text-gray-400 font-semibold mb-0.5">{PRODUCT_CAT_MAP[p.category] || '📦 Khác'}</span>
-        <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-snug mb-1.5">{p.name}</h3>
+
+      <div className="p-2.5 flex-1 flex flex-col">
+        <h3 className="text-xs sm:text-[13px] font-bold text-zinc-900 line-clamp-2 leading-snug min-h-[2.4em]">
+          {p.name}
+        </h3>
+
+        <div className="flex flex-wrap gap-1 mt-1.5 mb-2">
+          {hasPickup && (
+            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+              🏪 Tại quán 0đ
+            </span>
+          )}
+          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 truncate max-w-[100px]">
+            {(PRODUCT_CAT_MAP[p.category] || 'Đồ chay').replace(/^\S+\s*/, '')}
+          </span>
+        </div>
+
         <div className="mt-auto">
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="font-black text-green-700 text-base">{fmtVnd(p.price)}</span>
-            {p.unit && p.price > 0 && <span className="text-[11px] text-gray-400">/{p.unit}</span>}
-            {hasDiscount && <span className="text-[11px] text-gray-400 line-through">{fmtVnd(p.originalPrice)}</span>}
+            <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(p.price)}</span>
+            {hasDiscount && <span className="text-[10px] text-zinc-400 line-through">{fmtVnd(p.originalPrice)}</span>}
           </div>
-          <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1.5 gap-1">
-            <span className="truncate">📍 {p.province && p.province !== 'Chưa phân loại' ? p.province : (p.sellerName || 'Toàn quốc')}</span>
-            {p.reviewCount > 0 && <span className="text-amber-500 font-bold flex-shrink-0">★ {p.rating}</span>}
+
+          <div className="flex items-center justify-between text-[10px] text-zinc-500 mt-1.5 gap-1">
+            <span className="flex items-center gap-0.5">
+              {p.reviewCount > 0 ? (
+                <><span className="text-amber-400">★</span><span className="font-bold text-zinc-700">{p.rating}</span></>
+              ) : (
+                <span className="text-purple-600 font-bold">Mới</span>
+              )}
+              {p.soldCount > 0 && <span className="ml-1 text-zinc-400">· Bán {p.soldCount}</span>}
+            </span>
+            <span className="truncate max-w-[95px] text-zinc-400">
+              {p.province && p.province !== 'Chưa phân loại' ? p.province : 'Toàn quốc'}
+            </span>
           </div>
         </div>
+      </div>
+
+      <div className="bg-purple-50 group-hover:bg-purple-600 text-purple-700 group-hover:text-white text-[11px] font-extrabold text-center py-1.5 transition-colors">
+        Xem &amp; Đặt ngay →
       </div>
     </Link>
   )
 }
 
-export function RestaurantCard({ r }) {
-  const thumb = r.coverImage || r.images?.[0]
-  const open = isOpenNow(r.hours)
-  const priceTag = ['', '$', '$$', '$$$'][r.priceRange] || ''
+export function ShopCard({ s }) {
+  const thumb = s.logo || s.images?.[0] || s.cover
+  const open = isOpenNow(s.hours)
   return (
-    <div className="bg-white rounded-2xl border border-green-100 hover:border-green-300 hover:shadow-md transition-all overflow-hidden flex flex-col">
-      <Link href={`/quan-an/${r.slug || r.id}`} className="flex gap-3 p-3 flex-1">
-        <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-green-50 flex-shrink-0">
+    <div className="bg-white rounded-2xl border border-purple-100 hover:border-purple-400 hover:shadow-md transition-all overflow-hidden flex flex-col">
+      <Link href={`/shop/${s.slug || s.id}`} className="flex gap-3 p-3 flex-1">
+        <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-purple-50 flex-shrink-0">
           {thumb ? (
-            <img src={thumb} alt={r.name} loading="lazy" className="w-full h-full object-cover" />
+            <img src={thumb} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-3xl">🥗</div>
+            <div className="w-full h-full flex items-center justify-center text-3xl">🏪</div>
           )}
           {open !== null && (
-            <span className={`absolute bottom-1 left-1 text-[9px] font-black px-1.5 py-0.5 rounded-full text-white ${open ? 'bg-green-600' : 'bg-red-500'}`}>
-              {open ? 'Mở' : 'Đóng'}
+            <span className={`absolute bottom-1 left-1 text-[9px] font-black px-1.5 py-0.5 rounded-full text-white ${open ? 'bg-emerald-600' : 'bg-rose-500'}`}>
+              {open ? 'Mở cửa' : 'Đóng'}
             </span>
           )}
         </div>
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex items-center gap-1.5 flex-wrap mb-1">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700">{r.type || 'thuần chay'}</span>
-            {priceTag && <span className="text-[10px] font-bold text-gray-400">{priceTag}</span>}
-            {r.avgRating > 0 && <span className="text-[10px] font-bold text-amber-600">★ {r.avgRating}</span>}
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">
+              {SHOP_TYPE_MAP[s.type] || '🍽️ Nhà hàng chay'}
+            </span>
+            {s.verified && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-purple-600 text-white">✓ Chính chủ</span>}
+            {s.avgRating > 0 && <span className="text-[10px] font-extrabold text-amber-500">★ {s.avgRating}</span>}
           </div>
-          <h3 className="font-extrabold text-sm text-gray-900 line-clamp-1">{r.name}</h3>
-          <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">📍 {r.address}</p>
-          <div className="mt-auto pt-1.5 flex items-center gap-2 text-[11px] text-gray-400">
-            {r.hours && <span>🕐 {r.hours}</span>}
-            {(r.sampleMenu?.length > 0 || r.menuPhotos?.length > 0) && <span className="text-green-600 font-bold">📋 Có menu</span>}
+          <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-1">{s.name}</h3>
+          <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">📍 {s.address || s.province}</p>
+          <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">🏪 Tại quán 0đ</span>
+            <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-bold">🚚 Giao tận nơi</span>
           </div>
         </div>
       </Link>
-      <div className="px-3 pb-3 pt-1 flex gap-2 border-t border-gray-50">
-        {r.phone && (
-          <a href={`tel:${String(r.phone).replace(/\D/g, '')}`}
-            className="flex-1 text-center py-1.5 rounded-xl bg-green-50 hover:bg-green-100 text-green-700 text-xs font-bold">
+      <div className="px-3 pb-3 pt-1 flex gap-1.5 border-t border-purple-50">
+        {s.phone && (
+          <a href={`tel:${String(s.phone).replace(/\D/g, '')}`}
+            className="flex-1 text-center py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-extrabold">
             📞 Gọi
           </a>
         )}
-        <a href={buildMapsDir(r)} target="_blank" rel="noreferrer"
-          className="flex-1 text-center py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold">
-          🧭 Chỉ đường
-        </a>
-        <Link href={`/quan-an/${r.slug || r.id}`}
-          className="flex-1 text-center py-1.5 rounded-xl bg-gray-900 text-white text-xs font-bold">
-          Menu →
+        {s.address && (
+          <a href={buildMapsDir(s)} target="_blank" rel="noreferrer"
+            className="flex-1 text-center py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold">
+            🧭 Chỉ đường
+          </a>
+        )}
+        <Link href={`/shop/${s.slug || s.id}`}
+          className="flex-1 text-center py-1.5 rounded-lg bg-cta-gradient text-white text-xs font-extrabold">
+          Vào Quán →
         </Link>
       </div>
     </div>
   )
 }
 
-export function RecipeCard({ r }) {
-  const thumb = r.images?.[0]
-  return (
-    <Link href={`/mon-chay/${r.slug || r.id}`}
-      className="group bg-white rounded-2xl border border-green-100 hover:border-green-300 hover:shadow-md transition-all overflow-hidden flex flex-col">
-      <div className="relative aspect-[4/3] bg-amber-50 overflow-hidden">
-        {thumb ? (
-          <img src={thumb} alt={r.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl">🍲</div>
-        )}
-        <span className="absolute top-2 left-2 bg-white/90 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
-          {RECIPE_CAT_MAP[r.category] || '🍳 Món chay'}
-        </span>
-      </div>
-      <div className="p-3.5 flex-1 flex flex-col">
-        <h3 className="font-extrabold text-sm text-gray-900 line-clamp-2 mb-1">{r.title}</h3>
-        {r.subtitle && <p className="text-xs text-gray-500 line-clamp-2 mb-2">{r.subtitle}</p>}
-        <div className="mt-auto flex items-center justify-between text-[11px] text-gray-400">
-          <span>⏱ {r.cookTime || '30 phút'}</span>
-          <span>💬 {r.commentCount || 0}</span>
-        </div>
-      </div>
-    </Link>
-  )
-}
-
 export function ArticleCard({ a }) {
   return (
     <Link href={`/tin-tuc/${a.slug || a.id}`}
-      className="bg-white rounded-2xl border border-green-100 hover:border-green-300 hover:shadow-md transition-all p-4 flex gap-3.5 items-start">
+      className="bg-white rounded-2xl border border-purple-100 hover:border-purple-400 hover:shadow-md transition-all p-3.5 flex gap-3.5 items-start">
       {a.coverImage ? (
         <img src={a.coverImage} alt={a.title} loading="lazy" className="w-24 h-20 rounded-xl object-cover flex-shrink-0" />
       ) : (
-        <div className="w-16 h-16 rounded-xl bg-green-50 flex items-center justify-center text-2xl flex-shrink-0">🥗</div>
+        <div className="w-14 h-14 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center text-2xl flex-shrink-0">🥗</div>
       )}
       <div className="flex-1 min-w-0">
-        <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 mb-1">
-          {ARTICLE_CAT_MAP[a.category] || '🥗 Dinh dưỡng'}
+        <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700 mb-1">
+          🥗 Sức khoẻ &amp; Dinh dưỡng
         </span>
-        <h3 className="font-extrabold text-sm text-gray-900 line-clamp-2">{a.title}</h3>
-        {a.summary && <p className="text-xs text-gray-500 line-clamp-2 mt-1">{a.summary}</p>}
+        <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-2">{a.title}</h3>
+        {a.summary && <p className="text-xs text-zinc-500 line-clamp-2 mt-1">{a.summary}</p>}
       </div>
     </Link>
   )
