@@ -1,7 +1,9 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
+import { initializeApp, getApps, deleteApp } from 'firebase/app'
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
 import {
-  collection, getDocs, query, orderBy, doc, addDoc, updateDoc, deleteDoc,
+  getFirestore, collection, getDoc, getDocs, query, where, doc, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -38,6 +40,7 @@ export default function AdminVipFacebookPage() {
   const [remindModal, setRemindModal]   = useState(null) // { member, text }
   const [tipModal, setTipModal]         = useState(null) // null | { idx, data }
   const [showImport, setShowImport]     = useState(false)
+  const [showOldFb, setShowOldFb]       = useState(false)
 
   const flash = m => { setToast(m); setTimeout(() => setToast(''), 3000) }
 
@@ -291,8 +294,11 @@ export default function AdminVipFacebookPage() {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
+            <button onClick={() => setShowOldFb(true)} className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-sm">
+              🔄 Kéo từ Firebase Cũ
+            </button>
             <button onClick={() => setShowImport(true)} className="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">
-              📥 Nhập dữ liệu cũ / Excel
+              📥 Nhập JSON / Excel
             </button>
             <button onClick={handleExportJson} className="px-3 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">
               📤 Sao lưu JSON
@@ -503,6 +509,7 @@ export default function AdminVipFacebookPage() {
         )}
         {tipModal && <TipFormModal initial={tipModal.data} onSave={obj => handleSaveTip(obj, tipModal.idx)} onClose={() => setTipModal(null)} />}
         {showImport && <ImportVipModal onImport={handleBulkImport} onClose={() => setShowImport(false)} />}
+        {showOldFb && <PullFromOldFirebaseModal onDone={msg => { setShowOldFb(false); flash(msg); loadAll() }} onClose={() => setShowOldFb(false)} />}
       </div>
     </AdminShell>
   )
@@ -695,6 +702,277 @@ function ImportVipModal({ onImport, onClose }) {
           <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">Huỷ</button>
         </div>
       </form>
+    </div>
+  )
+}
+
+function parseFirebaseConfig(raw) {
+  const txt = String(raw || '').trim()
+  if (!txt) return null
+  // 1. Thử đọc dạng .env (NEXT_PUBLIC_FIREBASE_API_KEY=...)
+  if (/NEXT_PUBLIC_FIREBASE_API_KEY/i.test(txt)) {
+    const getEnv = key => {
+      const m = txt.match(new RegExp(`${key}\s*=\s*["']?([^"'\r\n]+)["']?`, 'i'))
+      return m ? m[1].trim() : ''
+    }
+    const cfg = {
+      apiKey:            getEnv('NEXT_PUBLIC_FIREBASE_API_KEY'),
+      authDomain:        getEnv('NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN'),
+      projectId:         getEnv('NEXT_PUBLIC_FIREBASE_PROJECT_ID'),
+      storageBucket:     getEnv('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'),
+      messagingSenderId: getEnv('NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
+      appId:             getEnv('NEXT_PUBLIC_FIREBASE_APP_ID'),
+    }
+    if (cfg.apiKey && cfg.projectId) return cfg
+  }
+  // 2. Lấy từng cặp key: "value" từ đoạn code firebaseConfig của Firebase Console hoặc JSON
+  const pick = key => {
+    const m = txt.match(new RegExp(`["']?${key}["']?\s*:\s*["']([^"']+)["']`))
+    return m ? m[1].trim() : ''
+  }
+  const cfg = {
+    apiKey:            pick('apiKey'),
+    authDomain:        pick('authDomain'),
+    projectId:         pick('projectId'),
+    storageBucket:     pick('storageBucket'),
+    messagingSenderId: pick('messagingSenderId'),
+    appId:             pick('appId'),
+  }
+  if (cfg.apiKey && cfg.projectId) return cfg
+  return null
+}
+
+function toClientTimestamp(val) {
+  if (!val) return null
+  if (typeof val.toDate === 'function') return Timestamp.fromDate(val.toDate())
+  if (typeof val === 'object' && typeof val.seconds === 'number') return new Timestamp(val.seconds, val.nanoseconds || 0)
+  if (typeof val === 'object' && typeof val._seconds === 'number') return new Timestamp(val._seconds, val._nanoseconds || 0)
+  const d = parseFlexibleDate(val)
+  return d ? Timestamp.fromDate(d) : null
+}
+
+function PullFromOldFirebaseModal({ onDone, onClose }) {
+  const [cfgText, setCfgText]   = useState('')
+  const [email, setEmail]       = useState('chaysaigon@gmail.com')
+  const [password, setPassword] = useState('')
+  const [log, setLog]           = useState([])
+  const [busy, setBusy]         = useState(false)
+  const [err, setErr]           = useState('')
+
+  const addLog = msg => setLog(prev => [...prev, msg])
+
+  async function runCopy(authMode) {
+    setErr(''); setLog([])
+    const oldCfg = parseFirebaseConfig(cfgText)
+    if (!oldCfg) {
+      return setErr('Không đọc được apiKey và projectId. Hãy copy nguyên đoạn const firebaseConfig = { ... } từ Firebase Cũ dán vào ô trên.')
+    }
+    if (authMode === 'email' && (!email.trim() || !password)) {
+      return setErr('Vui lòng nhập Email và Mật khẩu tài khoản Admin của Firebase cũ.')
+    }
+
+    setBusy(true)
+    const APP_NAME = 'old-vip-fb-migration'
+    let oldApp = null
+    try {
+      const existing = getApps().find(a => a.name === APP_NAME)
+      if (existing) await deleteApp(existing).catch(() => {})
+
+      addLog(`🔌 Đang kết nối tới dự án cũ: ${oldCfg.projectId}...`)
+      oldApp = initializeApp(oldCfg, APP_NAME)
+      const oldAuth = getAuth(oldApp)
+      const oldDb   = getFirestore(oldApp)
+
+      if (authMode === 'google') {
+        addLog('🔐 Đang mở cửa sổ đăng nhập Google tài khoản Admin cũ...')
+        const prov = new GoogleAuthProvider()
+        prov.setCustomParameters({ prompt: 'select_account' })
+        await signInWithPopup(oldAuth, prov)
+      } else {
+        addLog(`🔐 Đang đăng nhập bằng ${email.trim()}...`)
+        await signInWithEmailAndPassword(oldAuth, email.trim(), password)
+      }
+      addLog('✅ Đăng nhập Firebase cũ thành công! Đang đọc dữ liệu VIP Group Facebook...')
+
+      // 1. Đọc thành viên VIP Group FB (cả vip_facebook_members lẫn vip_members loại vip2)
+      const [fbSnap, legacyVipSnap] = await Promise.all([
+        getDocs(collection(oldDb, 'vip_facebook_members')).catch(() => ({ docs: [] })),
+        getDocs(query(collection(oldDb, 'vip_members'), where('vipType', '==', 'vip2'))).catch(() => ({ docs: [] })),
+      ])
+
+      const seenOrig = new Set()
+      let countMembers = 0
+
+      for (const d of fbSnap.docs) {
+        const raw = d.data()
+        if (raw.originalId) seenOrig.add(raw.originalId)
+        seenOrig.add(d.id)
+        const startedAt = toClientTimestamp(raw.startedAt || raw.startDate || raw.createdAt) || Timestamp.now()
+        const expiresAt = toClientTimestamp(raw.expiresAt || raw.endDate) || startedAt
+        await setDoc(doc(db, 'vip_facebook_members', d.id), {
+          hoTen:          String(raw.hoTen || raw.tenNick || raw.name || 'Thành viên VIP').trim(),
+          zalo:           String(raw.zalo || raw.sdtZalo || raw.sdt || raw.tenZalo || '').trim(),
+          sdt:            String(raw.sdt || raw.sdtZalo || raw.zalo || '').trim(),
+          linkFacebook:   String(raw.linkFacebook || raw.linkNick || raw.facebookUrl || raw.userFacebook || '').trim(),
+          email:          String(raw.email || '').trim(),
+          ghiChu:         String(raw.ghiChu || raw.note || '').trim(),
+          duration:       raw.duration || '1thang',
+          price:          raw.price !== undefined && raw.price !== null ? Number(raw.price) : null,
+          startedAt,
+          expiresAt,
+          status:         raw.status || 'active',
+          fbVipInstalled: Boolean(raw.fbVipInstalled),
+          billUrl:        raw.billUrl || null,
+          source:         raw.source || 'migrated_fb',
+          originalId:     raw.originalId || d.id,
+          createdAt:      toClientTimestamp(raw.createdAt) || startedAt,
+          updatedAt:      serverTimestamp(),
+        }, { merge: true })
+        countMembers++
+      }
+
+      for (const d of legacyVipSnap.docs) {
+        if (seenOrig.has(d.id)) continue
+        const raw = d.data()
+        const startedAt = toClientTimestamp(raw.startedAt || raw.startDate || raw.createdAt) || Timestamp.now()
+        const expiresAt = toClientTimestamp(raw.expiresAt || raw.endDate) || startedAt
+        await setDoc(doc(db, 'vip_facebook_members', `legacy_${d.id}`), {
+          hoTen:          String(raw.hoTen || raw.tenNick || raw.name || 'Thành viên VIP').trim(),
+          zalo:           String(raw.zalo || raw.sdtZalo || raw.sdt || raw.tenZalo || '').trim(),
+          sdt:            String(raw.sdt || raw.sdtZalo || raw.zalo || '').trim(),
+          linkFacebook:   String(raw.linkFacebook || raw.linkNick || raw.facebookUrl || '').trim(),
+          email:          String(raw.email || '').trim(),
+          ghiChu:         String(raw.ghiChu || raw.note || '').trim(),
+          duration:       raw.duration || '1thang',
+          price:          raw.price !== undefined && raw.price !== null ? Number(raw.price) : null,
+          startedAt,
+          expiresAt,
+          status:         raw.status || 'active',
+          fbVipInstalled: Boolean(raw.fbVipInstalled),
+          billUrl:        raw.billUrl || null,
+          source:         'migrated_vip2',
+          originalId:     d.id,
+          createdAt:      toClientTimestamp(raw.createdAt) || startedAt,
+          updatedAt:      serverTimestamp(),
+        }, { merge: true })
+        countMembers++
+      }
+      addLog(`👥 Đã chép ${countMembers} thành viên VIP Group Facebook`)
+
+      // 2. Đọc đơn đăng ký VIP Facebook (vip_fb_requests + contact_requests)
+      const [newReqSnap, oldContactSnap] = await Promise.all([
+        getDocs(collection(oldDb, 'vip_fb_requests')).catch(() => ({ docs: [] })),
+        getDocs(collection(oldDb, 'contact_requests')).catch(() => ({ docs: [] })),
+      ])
+
+      const seenReq = new Set()
+      let countReqs = 0
+
+      for (const d of newReqSnap.docs) {
+        seenReq.add(d.id)
+        const r = d.data()
+        await setDoc(doc(db, 'vip_fb_requests', d.id), {
+          ...r,
+          createdAt: toClientTimestamp(r.createdAt) || Timestamp.now(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true })
+        countReqs++
+      }
+
+      for (const d of oldContactSnap.docs) {
+        if (seenReq.has(d.id)) continue
+        const r = d.data()
+        if (r.service !== 'vip2' && r.service !== 'vip_facebook') continue
+        await setDoc(doc(db, 'vip_fb_requests', d.id), {
+          hoTen:        String(r.hoTen || r.userName || r.name || '').trim(),
+          zalo:         String(r.zalo || r.phone || r.userPhone || '').trim(),
+          sdt:          String(r.sdt || r.phone || r.zalo || '').trim(),
+          linkFacebook: String(r.linkFacebook || r.userFacebook || '').trim(),
+          email:        String(r.email || r.userEmail || '').trim(),
+          ghiChu:       String(r.ghiChu || r.message || r.note || '').trim(),
+          duration:     r.duration || '1thang',
+          price:        r.price !== undefined ? Number(r.price) : null,
+          billUrl:      r.billUrl || '',
+          status:       r.status || 'done',
+          adminReply:   r.adminReply || '',
+          createdAt:    toClientTimestamp(r.createdAt) || Timestamp.now(),
+          updatedAt:    serverTimestamp(),
+        }, { merge: true })
+        countReqs++
+      }
+      addLog(`📩 Đã chép ${countReqs} đơn đăng ký VIP Facebook`)
+
+      // 3. Mẹo Group FB (nếu có)
+      const tipsSnap = await getDoc(doc(oldDb, 'config', 'group_tips')).catch(() => null)
+      let countTips = 0
+      if (tipsSnap && tipsSnap.exists() && Array.isArray(tipsSnap.data()?.tips) && tipsSnap.data().tips.length > 0) {
+        await setDoc(doc(db, 'config', 'group_tips'), {
+          tips: tipsSnap.data().tips,
+          updatedAt: serverTimestamp(),
+        }, { merge: true })
+        countTips = tipsSnap.data().tips.length
+        addLog(`💡 Đã chép ${countTips} mẹo Group Facebook`)
+      }
+
+      if (oldApp) await deleteApp(oldApp).catch(() => {})
+      onDone(`🎉 Đã kéo xong ${countMembers} thành viên VIP, ${countReqs} đơn${countTips ? ` & ${countTips} mẹo` : ''} từ Firebase cũ!`)
+    } catch (ex) {
+      if (oldApp) await deleteApp(oldApp).catch(() => {})
+      setErr('Lỗi: ' + (ex.message || String(ex)))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && !busy && onClose()}>
+      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[92dvh] overflow-y-auto p-5 space-y-3.5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h3 className="font-black text-base text-purple-950">🔄 Kéo Dữ Liệu VIP Group FB Từ Firebase Cũ</h3>
+          <button type="button" onClick={onClose} disabled={busy} className="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+
+        <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 text-xs text-purple-950 space-y-1.5">
+          <p className="font-extrabold">Cách lấy cấu hình Firebase Cũ (30 giây):</p>
+          <p>1. Mở <strong>Firebase Console</strong> → chọn <strong>Project Cũ</strong> → bấm ⚙️ <strong>Project settings</strong>.</p>
+          <p>2. Kéo xuống mục <strong>Your apps</strong> → copy nguyên đoạn <code className="bg-white px-1 rounded">const firebaseConfig = {'{'} ... {'}'}</code> (hoặc dán 6 dòng <code className="bg-white px-1 rounded">NEXT_PUBLIC_FIREBASE_*</code> từ Vercel cũ) vào ô bên dưới.</p>
+          <p>3. Bấm nút đăng nhập tài khoản Admin cũ → hệ thống tự kéo toàn bộ VIP Group FB sang web mới (không đè giá mới 100k–600k).</p>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-gray-600 mb-1">1. Dán firebaseConfig của dự án Firebase Cũ *</label>
+          <textarea value={cfgText} onChange={e => setCfgText(e.target.value)} rows={6}
+            placeholder={'const firebaseConfig = {\n  apiKey: "AIza...",\n  authDomain: "xxx.firebaseapp.com",\n  projectId: "xxx",\n  ...\n};'}
+            className="w-full rounded-xl border border-gray-200 p-3 text-xs font-mono focus:outline-none focus:border-purple-500" />
+        </div>
+
+        <div className="space-y-2 border-t border-gray-100 pt-3">
+          <p className="text-xs font-bold text-gray-700">2. Đăng nhập Admin Firebase Cũ để bắt đầu chép:</p>
+          <button type="button" disabled={busy} onClick={() => runCopy('google')}
+            className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white font-black text-sm shadow">
+            {busy ? '⏳ Đang sao chép...' : '🔵 Đăng nhập Google (Admin cũ) & Kéo dữ liệu ngay'}
+          </button>
+
+          <details className="bg-gray-50 rounded-xl p-3 text-xs">
+            <summary className="cursor-pointer font-bold text-gray-600">Hoặc đăng nhập bằng Email &amp; Mật khẩu của Firebase cũ</summary>
+            <div className="mt-2.5 space-y-2">
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email Admin cũ" className={inp} />
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Mật khẩu Admin cũ" className={inp} />
+              <button type="button" disabled={busy} onClick={() => runCopy('email')}
+                className="w-full py-2 rounded-xl bg-gray-900 hover:bg-black disabled:opacity-40 text-white font-extrabold text-xs">
+                {busy ? '⏳ Đang sao chép...' : '🔐 Đăng nhập Email & Kéo dữ liệu'}
+              </button>
+            </div>
+          </details>
+        </div>
+
+        {log.length > 0 && (
+          <div className="bg-gray-900 text-emerald-300 rounded-xl p-3 text-[11px] font-mono space-y-1 max-h-32 overflow-y-auto">
+            {log.map((line, i) => <p key={i}>{line}</p>)}
+          </div>
+        )}
+
+        {err && <p className="text-xs text-red-600 font-bold bg-red-50 border border-red-200 px-3 py-2 rounded-xl">❌ {err}</p>}
+      </div>
     </div>
   )
 }
