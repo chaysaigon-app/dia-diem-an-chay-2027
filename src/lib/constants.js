@@ -148,9 +148,9 @@ export const MENU_CATS = ['Món chính', 'Cơm & Bún', 'Súp & Canh', 'Món ph�
 
 export const ORDER_STATUS = {
   pending:   { label: '⏳ Chờ nhà hàng xác nhận / báo giá', cls: 'bg-amber-100 text-amber-800' },
-  quoted:    { label: '💬 Đã báo phí ship — Chờ khách duyệt', cls: 'bg-fuchsia-100 text-fuchsia-800' },
+  quoted:    { label: '💬 Đã báo phí ship — Chờ khách duyệt', cls: 'bg-pink-100 text-rose-800' },
   preparing: { label: '👨‍🍳 Đang chuẩn bị hàng',               cls: 'bg-blue-100 text-blue-800' },
-  shipping:  { label: '🚚 Đang giao / Sẵn sàng nhận',        cls: 'bg-purple-100 text-purple-800' },
+  shipping:  { label: '🚚 Đang giao / Sẵn sàng nhận',        cls: 'bg-pink-100 text-pink-800' },
   completed: { label: '🎉 Hoàn thành',                       cls: 'bg-emerald-100 text-emerald-800' },
   cancelled: { label: '❌ Đã huỷ',                           cls: 'bg-rose-100 text-rose-700' },
 }

@@ -7,8 +7,8 @@ export function ProductCard({ p }) {
 
   return (
     <Link href={`/san-pham/${p.id}`}
-      className="group bg-white rounded-xl border border-purple-100/80 hover:border-purple-500 hover:shadow-lg hover:shadow-purple-500/10 hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col">
-      <div className="relative aspect-square bg-purple-50/60 overflow-hidden">
+      className="group bg-white rounded-2xl border border-pink-100 hover:border-pink-400 hover:shadow-lg hover:shadow-pink-500/12 hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col">
+      <div className="relative aspect-square bg-pink-50/50 overflow-hidden">
         {thumb ? (
           <img src={thumb} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         ) : (
@@ -16,17 +16,17 @@ export function ProductCard({ p }) {
         )}
         {p.featured && (
           <span className="absolute top-1.5 left-0 bg-cta-gradient text-white text-[10px] font-black px-2 py-0.5 rounded-r-full shadow">
-            ★ Nổi bật
+            🪷 Nổi bật
           </span>
         )}
         {discountPct > 0 && (
-          <span className="absolute top-0 right-0 bg-yellow-300 text-rose-600 text-[10px] font-black px-1.5 py-1 rounded-bl-xl leading-none shadow-sm">
+          <span className="absolute top-0 right-0 bg-yellow-300 text-rose-700 text-[10px] font-black px-1.5 py-1 rounded-bl-xl leading-none shadow-sm">
             -{discountPct}%
           </span>
         )}
         {p.isVegan !== false && (
-          <span className="absolute bottom-1.5 left-1.5 bg-purple-950/80 backdrop-blur-sm text-yellow-300 text-[9px] font-black px-1.5 py-0.5 rounded">
-            🌱 Thuần chay
+          <span className="absolute bottom-1.5 left-1.5 bg-emerald-900/80 backdrop-blur-sm text-emerald-100 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md">
+            🌿 Thuần chay
           </span>
         )}
       </div>
@@ -37,11 +37,11 @@ export function ProductCard({ p }) {
         </h3>
 
         <div className="flex flex-wrap gap-1 mt-1.5 mb-2">
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 truncate max-w-[115px]">
+          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 truncate max-w-[115px]">
             {(PRODUCT_CAT_MAP[p.category] || 'Sản phẩm chay').replace(/^\S+\s*/, '')}
           </span>
           {p.shopName && (
-            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 truncate max-w-[100px]">
+            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 truncate max-w-[100px]">
               {p.shopName}
             </span>
           )}
@@ -58,7 +58,7 @@ export function ProductCard({ p }) {
               {p.reviewCount > 0 ? (
                 <><span className="text-amber-400">★</span><span className="font-bold text-zinc-700">{p.rating}</span></>
               ) : (
-                <span className="text-purple-600 font-bold">Mới</span>
+                <span className="text-pink-600 font-bold">Mới</span>
               )}
               {p.soldCount > 0 && <span className="ml-1 text-zinc-400">· Bán {p.soldCount}</span>}
             </span>
@@ -69,7 +69,7 @@ export function ProductCard({ p }) {
         </div>
       </div>
 
-      <div className="bg-purple-50 group-hover:bg-purple-600 text-purple-700 group-hover:text-white text-[11px] font-extrabold text-center py-1.5 transition-colors">
+      <div className="bg-pink-50/80 group-hover:bg-pink-600 text-pink-700 group-hover:text-white text-[11px] font-extrabold text-center py-1.5 transition-colors">
         Xem &amp; Đặt ngay →
       </div>
     </Link>
@@ -80,13 +80,13 @@ export function ShopCard({ s }) {
   const thumb = s.logo || s.images?.[0] || s.cover
   const open = isOpenNow(s.hours)
   return (
-    <div className="bg-white rounded-2xl border border-purple-100 hover:border-purple-400 hover:shadow-md transition-all overflow-hidden flex flex-col">
+    <div className="bg-white rounded-2xl border border-pink-100 hover:border-pink-400 hover:shadow-md hover:shadow-pink-500/10 transition-all overflow-hidden flex flex-col">
       <Link href={`/shop/${s.slug || s.id}`} className="flex gap-3 p-3 flex-1">
-        <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-purple-50 flex-shrink-0">
+        <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-pink-50 flex-shrink-0">
           {thumb ? (
             <img src={thumb} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-3xl">🏪</div>
+            <div className="w-full h-full flex items-center justify-center text-3xl">🪷</div>
           )}
           {open !== null && (
             <span className={`absolute bottom-1 left-1 text-[9px] font-black px-1.5 py-0.5 rounded-full text-white ${open ? 'bg-emerald-600' : 'bg-rose-500'}`}>
@@ -96,30 +96,30 @@ export function ShopCard({ s }) {
         </div>
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex items-center gap-1.5 flex-wrap mb-1">
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">
               {SHOP_TYPE_MAP[s.type] || '🍽️ Nhà hàng chay'}
             </span>
-            {s.verified && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-purple-600 text-white">✓ Chính chủ</span>}
+            {s.verified && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">✓ Chính chủ</span>}
             {s.avgRating > 0 && <span className="text-[10px] font-extrabold text-amber-500">★ {s.avgRating}</span>}
           </div>
           <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-1">{s.name}</h3>
           <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">📍 {s.address ? `${s.address}, ` : ''}{s.province}</p>
           <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
             {s.hours && <span>🕐 {s.hours}</span>}
-            {(s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0) && <span className="text-purple-700 font-bold">📋 Có menu</span>}
+            {(s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0) && <span className="text-emerald-700 font-bold">📋 Có menu</span>}
           </div>
         </div>
       </Link>
-      <div className="px-3 pb-3 pt-1 flex gap-1.5 border-t border-purple-50">
+      <div className="px-3 pb-3 pt-1 flex gap-1.5 border-t border-pink-50">
         {s.phone && (
           <a href={`tel:${String(s.phone).replace(/\D/g, '')}`}
-            className="flex-1 text-center py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-extrabold">
+            className="flex-1 text-center py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-extrabold">
             📞 Gọi
           </a>
         )}
         {s.address && (
           <a href={buildMapsDir(s)} target="_blank" rel="noreferrer"
-            className="flex-1 text-center py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold">
+            className="flex-1 text-center py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold">
             🧭 Chỉ đường
           </a>
         )}
@@ -135,7 +135,7 @@ export function ShopCard({ s }) {
 export function ArticleCard({ a }) {
   return (
     <Link href={`/tin-tuc/${a.slug || a.id}`}
-      className="bg-white rounded-2xl border border-purple-100 hover:border-purple-400 hover:shadow-md transition-all p-3.5 flex gap-3.5 items-start">
+      className="bg-white rounded-2xl border border-pink-100 hover:border-emerald-400 hover:shadow-md transition-all p-3.5 flex gap-3.5 items-start">
       {a.coverImage ? (
         <img src={a.coverImage} alt={a.title} loading="lazy" className="w-24 h-20 rounded-xl object-cover flex-shrink-0" />
       ) : (

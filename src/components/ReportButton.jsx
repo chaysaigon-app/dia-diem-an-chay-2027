@@ -53,7 +53,7 @@ export default function ReportButton({ targetType, targetId, targetTitle, target
             ) : !user ? (
               <div className="text-center py-4 space-y-3">
                 <p className="text-xs text-zinc-600">Vui lòng đăng nhập để gửi báo cáo vi phạm cho Admin.</p>
-                <Link href="/dang-nhap" onClick={() => setOpen(false)} className="inline-block px-5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">Đăng nhập</Link>
+                <Link href="/dang-nhap" onClick={() => setOpen(false)} className="inline-block px-5 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold">Đăng nhập</Link>
               </div>
             ) : (
               <form onSubmit={submit} className="space-y-3">

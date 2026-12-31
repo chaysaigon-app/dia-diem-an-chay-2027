@@ -6,7 +6,7 @@ import { getVipSellerConfig, getMyShop, submitVipSellerRequest, listMyVipSellerR
 import { DEFAULT_VIP_SELLER_CONFIG, VIP_FB_DURATIONS, VIP_FB_DURATION_LABEL, FREE_PRODUCT_LIMIT, isUserVip, fmtVnd, fmtDate } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
-const inp = 'w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600'
+const inp = 'w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600'
 
 export default function NangCapVipMemberPage() {
   const { user, profile, loading } = useAuth()
@@ -62,7 +62,7 @@ export default function NangCapVipMemberPage() {
     <div className="max-w-xl mx-auto px-3 sm:px-4 py-6 space-y-4">
       <div className="text-center space-y-1">
         <div className="text-4xl">⭐</div>
-        <h1 className="text-2xl font-black text-purple-950">Nâng Cấp VIP Member Website</h1>
+        <h1 className="text-2xl font-black text-pink-950">Nâng Cấp VIP Member Website</h1>
         <p className="text-xs sm:text-sm text-zinc-500">
           Dành riêng cho Nhà hàng / Nhà bán hàng trên sàn muốn đăng <strong>trên {FREE_PRODUCT_LIMIT} sản phẩm không giới hạn</strong>
         </p>
@@ -70,7 +70,7 @@ export default function NangCapVipMemberPage() {
 
       {/* Trạng thái hiện tại */}
       {user && vip && (
-        <div className="bg-yellow-50 border-2 border-yellow-400 rounded-2xl p-4 text-sm text-purple-950">
+        <div className="bg-yellow-50 border-2 border-yellow-400 rounded-2xl p-4 text-sm text-pink-950">
           <p className="font-black">⭐ Tài khoản của bạn đang là VIP Member!</p>
           <p className="text-xs text-zinc-600 mt-1">
             {profile?.vipExpiry ? `Hiệu lực đến: ${fmtDate(profile.vipExpiry)}. Bạn có thể gia hạn thêm bên dưới.` : 'Bạn có quyền đăng sản phẩm không giới hạn.'}
@@ -79,41 +79,41 @@ export default function NangCapVipMemberPage() {
       )}
 
       {/* Quyền lợi */}
-      <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-sm text-purple-950 space-y-1.5">
-        <p className="font-extrabold text-purple-800 mb-1">✨ Quyền lợi VIP Member (Website)</p>
+      <div className="bg-pink-50 border border-pink-200 rounded-2xl p-4 text-sm text-pink-950 space-y-1.5">
+        <p className="font-extrabold text-pink-800 mb-1">✨ Quyền lợi VIP Member (Website)</p>
         <p>✅ Đăng <strong>không giới hạn số lượng sản phẩm</strong> (thành viên thường tối đa {FREE_PRODUCT_LIMIT} SP)</p>
         <p>✅ Import hàng loạt Excel / CSV / JSON không giới hạn</p>
         <p>✅ Sàn vẫn <strong>0đ hoa hồng</strong> — bạn tự thoả thuận thanh toán &amp; phí giao hàng với khách</p>
-        <p className="text-[11px] text-zinc-500 pt-1 border-t border-purple-200/70">
+        <p className="text-[11px] text-zinc-500 pt-1 border-t border-pink-200/70">
           Lưu ý: Gói này dùng riêng trên website, tách biệt hoàn toàn với gói <Link href="/dang-ky-vip-facebook" className="text-blue-600 font-bold underline">VIP Group Facebook</Link>.
         </p>
       </div>
 
       {!user ? (
-        <div className="bg-white rounded-2xl border border-purple-100 p-6 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-pink-100 p-6 text-center space-y-3">
           <p className="text-sm text-zinc-600">Vui lòng đăng nhập tài khoản bán hàng trước khi gửi yêu cầu nâng cấp VIP.</p>
           <Link href="/dang-nhap" className="inline-block bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-full">Đăng nhập ngay</Link>
         </div>
       ) : done ? (
-        <div className="bg-white rounded-3xl border border-purple-100 p-7 text-center space-y-3 shadow-sm">
+        <div className="bg-white rounded-3xl border border-pink-100 p-7 text-center space-y-3 shadow-sm">
           <div className="text-5xl">🎉</div>
-          <h2 className="font-black text-lg text-purple-700">Đã gửi yêu cầu nâng cấp VIP!</h2>
+          <h2 className="font-black text-lg text-pink-700">Đã gửi yêu cầu nâng cấp VIP!</h2>
           <p className="text-sm text-zinc-600">Admin sẽ kiểm tra bill và kích hoạt tài khoản <strong>{user.email}</strong> trong thời gian sớm nhất.</p>
           <Link href="/dashboard" className="inline-block bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-xl">Quay lại Kênh Nhà Hàng →</Link>
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-2xl border border-purple-100 p-4 space-y-3 shadow-sm">
+          <div className="bg-white rounded-2xl border border-pink-100 p-4 space-y-3 shadow-sm">
             <p className="font-black text-sm">1. Chọn thời hạn VIP Member</p>
             <div className="grid grid-cols-2 gap-2.5">
               {VIP_FB_DURATIONS.map(d => {
                 const p = cfg.pricing?.[d.key] ?? 0
                 return (
                   <button key={d.key} type="button" onClick={() => setDur(d.key)}
-                    className={`p-3 rounded-xl border-2 text-left ${duration === d.key ? 'border-purple-600 bg-purple-50' : 'border-zinc-200'}`}>
+                    className={`p-3 rounded-xl border-2 text-left ${duration === d.key ? 'border-pink-600 bg-pink-50' : 'border-zinc-200'}`}>
                     <p className="font-extrabold text-sm">{d.label}</p>
                     <p className="font-black text-base text-rose-600">{p === 0 ? 'Miễn phí' : fmtVnd(p)}</p>
-                    {d.save && <p className="text-[11px] font-bold text-purple-700">{d.save}</p>}
+                    {d.save && <p className="text-[11px] font-bold text-pink-700">{d.save}</p>}
                   </button>
                 )
               })}
@@ -132,9 +132,9 @@ export default function NangCapVipMemberPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-purple-100 p-5 space-y-3.5 shadow-sm">
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-pink-100 p-5 space-y-3.5 shadow-sm">
             <p className="font-black text-sm">3. Xác nhận tài khoản &amp; tải bill</p>
-            <div className="bg-purple-50/70 rounded-xl p-3 text-xs text-purple-950">
+            <div className="bg-pink-50/70 rounded-xl p-3 text-xs text-pink-950">
               <p>Tài khoản nâng cấp: <strong>{profile?.displayName || user.email}</strong> ({user.email})</p>
               {shop?.name && <p>Nhà hàng / Shop: <strong>{shop.name}</strong></p>}
             </div>
@@ -151,10 +151,10 @@ export default function NangCapVipMemberPage() {
 
       {/* Lịch sử yêu cầu của user */}
       {history.length > 0 && (
-        <div className="bg-white rounded-2xl border border-purple-100 p-4 space-y-2">
+        <div className="bg-white rounded-2xl border border-pink-100 p-4 space-y-2">
           <p className="font-black text-xs text-zinc-500 uppercase">Lịch sử đăng ký VIP của bạn</p>
           {history.map(h => (
-            <div key={h.id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-purple-50/50">
+            <div key={h.id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-pink-50/50">
               <div>
                 <p className="font-bold">{VIP_FB_DURATION_LABEL[h.duration] || h.duration} · {fmtVnd(h.price)}</p>
                 <p className="text-zinc-400">{fmtDate(h.createdAt)}{h.adminReply ? ` · ${h.adminReply}` : ''}</p>

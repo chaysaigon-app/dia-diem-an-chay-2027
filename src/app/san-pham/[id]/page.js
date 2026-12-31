@@ -30,7 +30,7 @@ export default function ProductDetailPage({ params }) {
   }, [id])
 
   if (loading) return <div className="max-w-5xl mx-auto p-10 text-center text-zinc-400">⏳ Đang tải sản phẩm...</div>
-  if (!product) return <div className="max-w-md mx-auto p-10 text-center"><p className="text-4xl mb-2">🪷</p><p className="font-bold mb-3">Không tìm thấy sản phẩm</p><Link href="/san-pham" className="text-purple-700 font-bold underline">← Sàn Chay</Link></div>
+  if (!product) return <div className="max-w-md mx-auto p-10 text-center"><p className="text-4xl mb-2">🪷</p><p className="font-bold mb-3">Không tìm thấy sản phẩm</p><Link href="/san-pham" className="text-pink-700 font-bold underline">← Sàn Chay</Link></div>
 
   const imgs = product.images || []
   const zalo = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
@@ -42,23 +42,23 @@ export default function ProductDetailPage({ params }) {
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24 sm:pb-6">
       <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Link href="/" className="hover:text-purple-700">Trang chủ</Link><span>/</span>
-          <Link href="/san-pham" className="hover:text-purple-700">Sản phẩm chay</Link><span>/</span>
+          <Link href="/" className="hover:text-pink-700">Trang chủ</Link><span>/</span>
+          <Link href="/san-pham" className="hover:text-pink-700">Sản phẩm chay</Link><span>/</span>
           <span className="text-zinc-600 truncate">{product.name}</span>
         </div>
         <ReportButton targetType="product" targetId={product.id} targetTitle={product.name} targetOwnerId={product.sellerId} label="🚩 Báo cáo gian lận" />
       </div>
 
-      <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
-        <div className="md:col-span-5 p-3 sm:p-4 bg-purple-50/30">
-          <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-purple-100 flex items-center justify-center">
+      <div className="bg-white rounded-2xl border border-pink-100 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        <div className="md:col-span-5 p-3 sm:p-4 bg-pink-50/30">
+          <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-pink-100 flex items-center justify-center">
             {imgs[imgIdx] ? <img src={imgs[imgIdx]} alt={product.name} className="w-full h-full object-cover" /> : <span className="text-6xl">🪷</span>}
             {discountPct > 0 && <span className="absolute top-2.5 right-2.5 bg-yellow-300 text-rose-600 text-xs font-black px-2.5 py-1 rounded-full shadow">GIẢM {discountPct}%</span>}
           </div>
           {imgs.length > 1 && (
             <div className="flex gap-2 mt-2.5 overflow-x-auto no-scrollbar">
               {imgs.map((u, i) => (
-                <button key={i} onClick={() => setImgIdx(i)} className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 ${i === imgIdx ? 'border-purple-600' : 'border-transparent'}`}>
+                <button key={i} onClick={() => setImgIdx(i)} className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 ${i === imgIdx ? 'border-pink-600' : 'border-transparent'}`}>
                   <img src={u} alt="" className="w-full h-full object-cover" />
                 </button>
               ))}
@@ -69,7 +69,7 @@ export default function ProductDetailPage({ params }) {
         <div className="md:col-span-7 p-4 sm:p-6 flex flex-col">
           <div className="flex items-center gap-1.5 flex-wrap mb-2">
             {product.featured && <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cta-gradient text-white">★ Nổi bật</span>}
-            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-yellow-300 text-purple-950">💯 0đ Phí Sàn</span>
+            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-yellow-300 text-pink-950">💯 0đ Phí Sàn</span>
             <span className="text-[11px] font-bold text-zinc-400">{PRODUCT_CAT_MAP[product.category] || '📦 Khác'}</span>
           </div>
 
@@ -82,7 +82,7 @@ export default function ProductDetailPage({ params }) {
             {product.province && product.province !== 'Chưa phân loại' && <><span>|</span><span>📍 {product.province}</span></>}
           </div>
 
-          <div className="bg-gradient-to-r from-purple-50 to-fuchsia-50 border border-purple-100 rounded-2xl p-4 mb-4">
+          <div className="bg-gradient-to-r from-pink-50 to-pink-50 border border-pink-100 rounded-2xl p-4 mb-4">
             <div className="flex items-baseline gap-3 flex-wrap">
               <span className="text-2xl sm:text-3xl font-black text-rose-600">{fmtVnd(finalPrice)}</span>
               {product.unit && finalPrice > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
@@ -93,32 +93,32 @@ export default function ProductDetailPage({ params }) {
                 </>
               )}
             </div>
-            <p className="text-[11px] text-purple-800 font-semibold mt-1.5">
+            <p className="text-[11px] text-pink-800 font-semibold mt-1.5">
               💳 Thanh toán Tiền mặt hoặc Chuyển khoản (tự thoả thuận) · Chọn <strong>Nhận tại nhà hàng (0đ)</strong> hoặc <strong>Giao tận nơi (báo giá trước)</strong> khi bấm đặt hàng.
             </p>
           </div>
 
           <div className="mt-auto hidden sm:flex gap-2.5">
             <button onClick={() => setShowOrder(true)}
-              className="flex-1 py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 text-white font-black text-sm shadow-lg shadow-purple-500/25">
+              className="flex-1 py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 text-white font-black text-sm shadow-lg shadow-pink-500/25">
               🛒 Đặt Hàng Ngay
             </button>
-            {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-5 py-3.5 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-sm border-2 border-purple-200">💬 Zalo</a>}
+            {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-5 py-3.5 rounded-xl bg-pink-50 text-pink-800 font-extrabold text-sm border-2 border-pink-200">💬 Zalo</a>}
             {tel && <a href={tel} className="px-4 py-3.5 rounded-xl bg-zinc-100 text-zinc-800 font-extrabold text-sm">📞 Gọi</a>}
           </div>
         </div>
       </div>
 
       {/* Integrated Restaurant / Seller Card */}
-      <div className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-pink-100 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-14 h-14 rounded-2xl bg-purple-100 overflow-hidden flex items-center justify-center flex-shrink-0 text-2xl border-2 border-purple-200">
+          <div className="w-14 h-14 rounded-2xl bg-pink-100 overflow-hidden flex items-center justify-center flex-shrink-0 text-2xl border-2 border-pink-200">
             {shop?.logo ? <img src={shop.logo} alt="" className="w-full h-full object-cover" /> : '🏪'}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <p className="font-black text-sm sm:text-base text-zinc-900">{shop?.name || product.shopName || 'Nhà hàng chay'}</p>
-              {shop?.verified && <span className="text-[10px] bg-purple-600 text-white font-black px-2 py-0.5 rounded-full">✓ Chính chủ</span>}
+              {shop?.verified && <span className="text-[10px] bg-pink-600 text-white font-black px-2 py-0.5 rounded-full">✓ Chính chủ</span>}
               {open !== null && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${open ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{open ? '🟢 Đang mở' : '🔴 Đã đóng'}</span>}
             </div>
             {shop?.address && <p className="text-xs text-zinc-600 mt-0.5">📍 {shop.address}{shop.province ? `, ${shop.province}` : ''}</p>}
@@ -133,15 +133,15 @@ export default function ProductDetailPage({ params }) {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 shadow-sm">
-        <h2 className="font-black text-base text-purple-950 mb-2">📋 Chi tiết sản phẩm</h2>
+      <div className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 shadow-sm">
+        <h2 className="font-black text-base text-pink-950 mb-2">📋 Chi tiết sản phẩm</h2>
         <p className="text-sm text-zinc-700 leading-relaxed whitespace-pre-line">{product.description || 'Nhà hàng chưa cập nhật mô tả chi tiết.'}</p>
       </div>
 
       <ReviewSection targetType="product" targetId={product.id} />
 
-      <div className="sm:hidden fixed bottom-14 inset-x-0 z-30 bg-white border-t border-purple-100 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
-        {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3.5 py-2.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-extrabold">💬 Zalo</a>}
+      <div className="sm:hidden fixed bottom-14 inset-x-0 z-30 bg-white border-t border-pink-100 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+        {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3.5 py-2.5 rounded-xl bg-pink-50 text-pink-700 border border-pink-200 text-xs font-extrabold">💬 Zalo</a>}
         {tel && <a href={tel} className="px-3.5 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold">📞 Gọi</a>}
         <button onClick={() => setShowOrder(true)} className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
           🛒 Đặt hàng · {fmtVnd(finalPrice)}

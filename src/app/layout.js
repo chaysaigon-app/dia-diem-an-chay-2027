@@ -3,7 +3,7 @@ import { AuthProvider } from '@/hooks/useAuth'
 import LayoutShell from '@/components/LayoutShell'
 
 export const metadata = {
-  title: 'CHỢ CHAY VN — Sàn Sản Phẩm Chay Giao Hoả Tốc & Toàn Quốc',
+  title: 'CHỢ CHAY ĐẦM SEN — Chợ Sản Phẩm Chay Miễn Phí 100%',
   description: 'Sàn thương mại sản phẩm chay đa nhà bán hàng 0đ phí sàn. Giao hoả tốc 30–60 phút nội thành & giao tiêu chuẩn 34 tỉnh thành. Nhà hàng chay chính là nhà bán hàng.',
 }
 

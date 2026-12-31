@@ -45,7 +45,7 @@ export default function UnifiedShopPage({ params }) {
     <div className="max-w-md mx-auto p-10 text-center">
       <p className="text-4xl mb-2">🏪</p>
       <p className="font-bold text-zinc-700 mb-3">Không tìm thấy gian hàng / nhà hàng này</p>
-      <Link href="/gian-hang" className="text-purple-700 font-bold underline">← Danh sách Gian hàng &amp; Quán chay</Link>
+      <Link href="/gian-hang" className="text-pink-700 font-bold underline">← Danh sách Gian hàng &amp; Quán chay</Link>
     </div>
   )
 
@@ -83,10 +83,10 @@ export default function UnifiedShopPage({ params }) {
       )}
 
       {/* Storefront Header (Merges Mall Shop + Restaurant Venue Info) */}
-      <div className="bg-white rounded-3xl border border-purple-100 overflow-hidden shadow-sm">
+      <div className="bg-white rounded-3xl border border-pink-100 overflow-hidden shadow-sm">
         <div className="h-32 sm:h-44 bg-mall-gradient relative">
           {shop.cover && <img src={shop.cover} alt="" className="w-full h-full object-cover opacity-55" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-950/80 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-pink-950/80 via-transparent to-transparent" />
         </div>
 
         <div className="px-4 sm:px-6 pb-5 -mt-12 relative">
@@ -97,8 +97,8 @@ export default function UnifiedShopPage({ params }) {
               </div>
               <div className="pb-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">{SHOP_TYPE_MAP[shop.type] || '🍽️ Nhà hàng chay'}</span>
-                  {shop.verified && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-600 text-white">✓ Chính chủ</span>}
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-pink-100 text-pink-800">{SHOP_TYPE_MAP[shop.type] || '🍽️ Nhà hàng chay'}</span>
+                  {shop.verified && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-pink-600 text-white">✓ Chính chủ</span>}
                   {open !== null && (
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${open ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                       {open ? '🟢 Đang mở cửa' : '🔴 Đã đóng'}
@@ -128,14 +128,14 @@ export default function UnifiedShopPage({ params }) {
           </div>
 
           {/* Info strip */}
-          <div className="mt-4 pt-3.5 border-t border-purple-50 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs sm:text-sm text-zinc-700">
+          <div className="mt-4 pt-3.5 border-t border-pink-50 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs sm:text-sm text-zinc-700">
             <div className="space-y-1">
               {shop.address && <p>📍 <strong>{shop.address}</strong>{shop.province && shop.province !== 'Chưa phân loại' ? ` · ${shop.province}` : ''}</p>}
-              {shop.hours && <p>🕐 Giờ mở cửa: <strong>{shop.hours}</strong> · <span className="text-purple-700 font-bold">{shop.veganType || 'thuần chay'}</span></p>}
+              {shop.hours && <p>🕐 Giờ mở cửa: <strong>{shop.hours}</strong> · <span className="text-pink-700 font-bold">{shop.veganType || 'thuần chay'}</span></p>}
             </div>
             <div className="flex flex-wrap gap-1.5 items-start md:justify-end">
               <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">🏪 Nhận tại nhà hàng (Miễn phí)</span>
-              <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">🚚 Giao tận nơi (Báo giá trước)</span>
+              <span className="px-2.5 py-1 rounded-full bg-pink-100 text-pink-800 text-xs font-extrabold">🚚 Giao tận nơi (Báo giá trước)</span>
             </div>
           </div>
 
@@ -146,18 +146,18 @@ export default function UnifiedShopPage({ params }) {
 
           {user && !shop.ownerId && (
             <div className="mt-3">
-              <button onClick={() => setShowClaim(p => !p)} className="text-xs font-extrabold text-purple-700 hover:underline">
+              <button onClick={() => setShowClaim(p => !p)} className="text-xs font-extrabold text-pink-700 hover:underline">
                 🏪 Bạn là chủ nhà hàng / quán chay này? Bấm để nhận quyền đăng bán sản phẩm →
               </button>
             </div>
           )}
-          {claimMsg && <p className="mt-2 text-xs font-bold text-purple-800 bg-purple-50 p-3 rounded-xl">{claimMsg}</p>}
+          {claimMsg && <p className="mt-2 text-xs font-bold text-pink-800 bg-pink-50 p-3 rounded-xl">{claimMsg}</p>}
           {showClaim && (
-            <form onSubmit={handleClaim} className="mt-3 bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-3">
-              <p className="font-bold text-sm text-purple-900">Đăng ký nhận quản lý gian hàng {shop.name}</p>
+            <form onSubmit={handleClaim} className="mt-3 bg-pink-50 border border-pink-200 rounded-2xl p-4 space-y-3">
+              <p className="font-bold text-sm text-pink-900">Đăng ký nhận quản lý gian hàng {shop.name}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input value={claimForm.ownerName} onChange={e => setClaimForm(p => ({ ...p, ownerName: e.target.value }))} required placeholder="Họ tên chủ quán" className="rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white" />
-                <input value={claimForm.ownerPhone} onChange={e => setClaimForm(p => ({ ...p, ownerPhone: e.target.value }))} required placeholder="SĐT / Zalo liên hệ" className="rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white" />
+                <input value={claimForm.ownerName} onChange={e => setClaimForm(p => ({ ...p, ownerName: e.target.value }))} required placeholder="Họ tên chủ quán" className="rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white" />
+                <input value={claimForm.ownerPhone} onChange={e => setClaimForm(p => ({ ...p, ownerPhone: e.target.value }))} required placeholder="SĐT / Zalo liên hệ" className="rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white" />
               </div>
               <ImagePicker value={claimForm.proof} onChange={v => setClaimForm(p => ({ ...p, proof: v }))} max={1} folder="claims" label="Ảnh bảng hiệu / giấy tờ chứng minh (tuỳ chọn)" />
               <button type="submit" disabled={claimBusy} className="bg-cta-gradient text-white text-xs font-black px-5 py-2 rounded-xl">
@@ -169,14 +169,14 @@ export default function UnifiedShopPage({ params }) {
       </div>
 
       {/* Storefront 3 Tabs */}
-      <div className="bg-white rounded-2xl border border-purple-100 p-1.5 flex gap-1.5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-pink-100 p-1.5 flex gap-1.5 shadow-sm">
         {[
           ['products', `🛍️ Sản phẩm đặt giao (${products.length})`],
           ['menu', `📋 Menu & Ảnh quán (${(shop.sampleMenu || []).length + (shop.menuPhotos || []).length})`],
           ['reviews', `⭐ Đánh giá (${shop.reviewCount || 0})`],
         ].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-purple-50'}`}>
+            className={`flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-pink-50'}`}>
             {l}
           </button>
         ))}
@@ -185,7 +185,7 @@ export default function UnifiedShopPage({ params }) {
       {/* TAB 1: PRODUCTS */}
       {tab === 'products' && (
         products.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-purple-100 p-10 text-center space-y-2">
+          <div className="bg-white rounded-2xl border border-pink-100 p-10 text-center space-y-2">
             <p className="text-4xl">🛍️</p>
             <p className="font-bold text-zinc-700">Gian hàng chưa đăng sản phẩm đặt giao online</p>
             <p className="text-xs text-zinc-500">Bạn có thể xem mục <strong>Menu &amp; Ảnh quán</strong> hoặc gọi trực tiếp cho quán.</p>
@@ -204,15 +204,15 @@ export default function UnifiedShopPage({ params }) {
 
       {/* TAB 2: RESTAURANT MENU & PHOTOS */}
       {tab === 'menu' && (
-        <div className="bg-white rounded-2xl border border-purple-100 p-5 space-y-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-pink-100 p-5 space-y-5 shadow-sm">
           {Object.keys(groupedMenu).length > 0 ? (
             <div className="space-y-4">
               {Object.entries(groupedMenu).map(([cat, list]) => (
                 <div key={cat}>
-                  <p className="text-xs font-black text-purple-700 uppercase tracking-wider mb-2">{cat}</p>
+                  <p className="text-xs font-black text-pink-700 uppercase tracking-wider mb-2">{cat}</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {list.map((m, i) => (
-                      <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-purple-50/50 border border-purple-100">
+                      <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-pink-50/50 border border-pink-100">
                         <div className="min-w-0">
                           <p className="font-bold text-sm text-zinc-900">{m.name}</p>
                           {m.description && <p className="text-xs text-zinc-500 line-clamp-1">{m.description}</p>}
@@ -233,18 +233,18 @@ export default function UnifiedShopPage({ params }) {
               <p className="text-xs font-bold text-zinc-500 uppercase mb-2">Ảnh chụp thực đơn ({shop.menuPhotos.length})</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {shop.menuPhotos.map((u, i) => (
-                  <img key={i} src={u} alt="" onClick={() => setLightbox(u)} className="aspect-square rounded-xl object-cover cursor-pointer border border-purple-100 hover:opacity-90" />
+                  <img key={i} src={u} alt="" onClick={() => setLightbox(u)} className="aspect-square rounded-xl object-cover cursor-pointer border border-pink-100 hover:opacity-90" />
                 ))}
               </div>
             </div>
           )}
 
           {shop.spaceImages?.length > 0 && (
-            <div className="pt-3 border-t border-purple-50">
+            <div className="pt-3 border-t border-pink-50">
               <p className="text-xs font-bold text-zinc-500 uppercase mb-2">Không gian nhà hàng ({shop.spaceImages.length})</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {shop.spaceImages.map((u, i) => (
-                  <img key={i} src={u} alt="" onClick={() => setLightbox(u)} className="aspect-square rounded-xl object-cover cursor-pointer border border-purple-100 hover:opacity-90" />
+                  <img key={i} src={u} alt="" onClick={() => setLightbox(u)} className="aspect-square rounded-xl object-cover cursor-pointer border border-pink-100 hover:opacity-90" />
                 ))}
               </div>
             </div>

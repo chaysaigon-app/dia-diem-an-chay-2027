@@ -75,14 +75,14 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-black text-lg text-purple-950">🛒 Đặt Hàng Trực Tiếp</h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-purple-50 text-purple-700 font-bold">✕</button>
+          <h3 className="font-black text-lg text-pink-950">🛒 Đặt Hàng Trực Tiếp</h3>
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-pink-50 text-pink-700 font-bold">✕</button>
         </div>
 
         {doneCode ? (
           <div className="text-center py-4 space-y-3">
             <div className="text-5xl">🎉</div>
-            <h4 className="font-black text-lg text-purple-700">Đã gửi đơn hàng thành công!</h4>
+            <h4 className="font-black text-lg text-pink-700">Đã gửi đơn hàng thành công!</h4>
             <p className="text-sm text-zinc-600">
               Mã đơn: <strong className="text-zinc-900 font-mono">{doneCode}</strong>
             </p>
@@ -91,7 +91,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
                 🏪 <strong>Nhận tại nhà hàng (Miễn phí):</strong> Nhà hàng sẽ xác nhận &amp; chuẩn bị đơn cho bạn ghé lấy.
               </div>
             ) : (
-              <div className="bg-fuchsia-50 border border-fuchsia-200 rounded-xl p-3 text-xs text-fuchsia-950 text-left space-y-1">
+              <div className="bg-pink-50 border border-pink-200 rounded-xl p-3 text-xs text-rose-950 text-left space-y-1">
                 <p className="font-extrabold">🚚 Giao tận nơi — Bước tiếp theo:</p>
                 <p>1. Nhà hàng sẽ <strong>gọi điện &amp; gửi báo giá phí giao hàng</strong> vào mục <strong>Đơn mua của tôi</strong>.</p>
                 <p>2. Bạn bấm <strong>Đồng ý phí ship</strong> → Nhà hàng chuẩn bị &amp; giao hàng → Hoàn thành.</p>
@@ -125,7 +125,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
                 Đăng nhập
               </Link>
               <Link href={`/dang-ky?redirect=${encodeURIComponent(`/san-pham/${product.id}`)}`} onClick={onClose}
-                className="bg-purple-50 text-purple-800 border border-purple-200 font-extrabold px-5 py-2.5 rounded-full text-sm">
+                className="bg-pink-50 text-pink-800 border border-pink-200 font-extrabold px-5 py-2.5 rounded-full text-sm">
                 Đăng ký mới
               </Link>
             </div>
@@ -138,7 +138,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
           </div>
         ) : (
           <form onSubmit={handleOrder} className="space-y-3.5">
-            <div className="flex items-center gap-3 p-3 rounded-2xl bg-purple-50 border border-purple-100">
+            <div className="flex items-center gap-3 p-3 rounded-2xl bg-pink-50 border border-pink-100">
               {product.images?.[0]
                 ? <img src={product.images[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
                 : <div className="w-14 h-14 rounded-xl bg-white flex items-center justify-center text-2xl">🪷</div>
@@ -152,29 +152,29 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))}
-                  className="w-7 h-7 rounded-lg bg-white border border-purple-300 font-black text-purple-700">−</button>
+                  className="w-7 h-7 rounded-lg bg-white border border-pink-300 font-black text-pink-700">−</button>
                 <span className="font-black text-sm w-5 text-center">{qty}</span>
                 <button type="button" onClick={() => setQty(q => q + 1)}
-                  className="w-7 h-7 rounded-lg bg-purple-600 text-white font-black">+</button>
+                  className="w-7 h-7 rounded-lg bg-pink-600 text-white font-black">+</button>
               </div>
             </div>
 
             {/* 2 Hình thức giao nhận */}
             <div>
-              <label className="block text-xs font-extrabold text-purple-900 uppercase mb-1.5">1. Hình thức nhận hàng *</label>
+              <label className="block text-xs font-extrabold text-pink-900 uppercase mb-1.5">1. Hình thức nhận hàng *</label>
               <div className="space-y-1.5">
                 {SHIPPING_METHODS.filter(m => supported.includes(m.value)).map(m => {
                   const active = shipping === m.value
                   return (
                     <button key={m.value} type="button" onClick={() => setShipping(m.value)}
                       className={`w-full text-left p-3 rounded-xl border-2 transition-all ${
-                        active ? 'border-purple-600 bg-purple-50' : 'border-zinc-200 hover:border-purple-200'
+                        active ? 'border-pink-600 bg-pink-50' : 'border-zinc-200 hover:border-pink-200'
                       }`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`text-xs font-extrabold ${active ? 'text-purple-900' : 'text-zinc-800'}`}>
+                        <span className={`text-xs font-extrabold ${active ? 'text-pink-900' : 'text-zinc-800'}`}>
                           {m.icon} {m.label}
                         </span>
-                        <span className={`text-[11px] font-black flex-shrink-0 ${m.value === 'pickup' ? 'text-emerald-600' : 'text-purple-700'}`}>
+                        <span className={`text-[11px] font-black flex-shrink-0 ${m.value === 'pickup' ? 'text-emerald-600' : 'text-pink-700'}`}>
                           {m.value === 'pickup' ? 'Miễn phí' : 'Báo giá trước'}
                         </span>
                       </div>
@@ -188,37 +188,37 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
             {isPickup && shop?.address && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs flex items-center justify-between gap-2">
                 <span>📍 Nhận tại: <strong>{shop.address}</strong></span>
-                <a href={buildMapsDir(shop)} target="_blank" rel="noreferrer" className="text-purple-700 font-extrabold underline flex-shrink-0">Chỉ đường</a>
+                <a href={buildMapsDir(shop)} target="_blank" rel="noreferrer" className="text-pink-700 font-extrabold underline flex-shrink-0">Chỉ đường</a>
               </div>
             )}
 
             <div>
               <label className="block text-xs font-bold text-zinc-500 mb-1">Số điện thoại liên hệ *</label>
               <input value={phone} onChange={e => setPhone(e.target.value)} required inputMode="tel" placeholder="0901234567"
-                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
+                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
             </div>
 
             {!isPickup && (
               <div>
                 <label className="block text-xs font-bold text-zinc-500 mb-1">Địa chỉ giao tận nơi *</label>
                 <input value={address} onChange={e => setAddress(e.target.value)} required placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-                  className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
+                  className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
               </div>
             )}
 
             <div>
               <label className="block text-xs font-bold text-zinc-500 mb-1">Ghi chú cho nhà hàng</label>
               <input value={note} onChange={e => setNote(e.target.value)} placeholder="Không hành tỏi, ít cay, giao lúc 12h..."
-                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
+                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-purple-900 uppercase mb-1.5">2. Hình thức thanh toán (Tự thoả thuận)</label>
+              <label className="block text-xs font-extrabold text-pink-900 uppercase mb-1.5">2. Hình thức thanh toán (Tự thoả thuận)</label>
               <div className="grid grid-cols-2 gap-2">
                 {PAYMENT_METHODS.map(pm => (
                   <button key={pm.value} type="button" onClick={() => setPayment(pm.value)}
                     className={`py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold ${
-                      payment === pm.value ? 'border-purple-600 bg-purple-50 text-purple-900' : 'border-zinc-200 text-zinc-600'
+                      payment === pm.value ? 'border-pink-600 bg-pink-50 text-pink-900' : 'border-zinc-200 text-zinc-600'
                     }`}>
                     {pm.icon} {pm.label}
                   </button>
@@ -226,14 +226,14 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
             </div>
 
-            <div className="border-t border-purple-100 pt-3 text-sm space-y-1">
+            <div className="border-t border-pink-100 pt-3 text-sm space-y-1">
               <div className="flex justify-between text-zinc-500 text-xs">
                 <span>Tiền hàng ({qty} {product.unit || 'sp'})</span>
                 <span className="font-bold text-zinc-800">{fmtVnd(subtotal)}</span>
               </div>
               <div className="flex justify-between text-zinc-500 text-xs">
                 <span>Phí giao hàng</span>
-                <span className="font-bold text-purple-700">{isPickup ? '0đ (Miễn phí)' : 'Nhà hàng báo giá trước khi giao'}</span>
+                <span className="font-bold text-pink-700">{isPickup ? '0đ (Miễn phí)' : 'Nhà hàng báo giá trước khi giao'}</span>
               </div>
               <div className="flex justify-between font-black text-base pt-1">
                 <span>Tạm tính</span>

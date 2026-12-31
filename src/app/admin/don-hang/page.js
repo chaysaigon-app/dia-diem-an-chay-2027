@@ -17,11 +17,11 @@ export default function AdminDonHangPage() {
   return (
     <AdminShell title={`📦 Đơn Hàng Toàn Sàn (${orders.length})`}>
       <div className="space-y-4">
-        <div className="bg-white rounded-2xl border border-purple-100 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white rounded-2xl border border-pink-100 p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-1.5 flex-wrap">
             {[['', 'Tất cả'], ['pending', 'Chờ xử lý'], ['quoted', 'Báo phí ship'], ['preparing', 'Chuẩn bị'], ['shipping', 'Đang giao'], ['completed', 'Hoàn thành'], ['cancelled', 'Đã huỷ']].map(([k, l]) => (
               <button key={k} onClick={() => setSt(k)}
-                className={`px-3 py-1.5 rounded-full text-xs font-extrabold ${stFilter === k ? 'bg-cta-gradient text-white' : 'bg-purple-50 text-purple-800'}`}>
+                className={`px-3 py-1.5 rounded-full text-xs font-extrabold ${stFilter === k ? 'bg-cta-gradient text-white' : 'bg-pink-50 text-pink-800'}`}>
                 {l}
               </button>
             ))}
@@ -35,11 +35,11 @@ export default function AdminDonHangPage() {
             const st = ORDER_STATUS[o.status] || ORDER_STATUS.pending
             const pm = PAYMENT_MAP[o.paymentMethod] || PAYMENT_MAP.cash
             return (
-              <div key={o.id} className="bg-white rounded-2xl border border-purple-100 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div key={o.id} className="bg-white rounded-2xl border border-pink-100 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-black text-sm">#{o.orderCode}</span>
-                    <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${o.shippingMethod === 'pickup' ? 'bg-emerald-100 text-emerald-800' : 'bg-purple-100 text-purple-900'}`}>
+                    <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${o.shippingMethod === 'pickup' ? 'bg-emerald-100 text-emerald-800' : 'bg-pink-100 text-pink-900'}`}>
                       {o.shippingMethod === 'pickup' ? '🏪 Tại quán 0đ' : `🚚 Giao tận nơi (Ship: ${fmtMoney(o.shippingFee)})`}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full font-bold ${st.cls}`}>{st.label}</span>
@@ -63,7 +63,7 @@ export default function AdminDonHangPage() {
                     </>
                   )}
                   <select value={o.status} onChange={e => updateOrderStatus(o.id, e.target.value, '', 'admin').then(load)}
-                    className="rounded-lg border border-purple-200 px-2 py-1.5 text-xs font-bold bg-white">
+                    className="rounded-lg border border-pink-200 px-2 py-1.5 text-xs font-bold bg-white">
                     {Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                   </select>
                   <button onClick={() => confirm('Xoá hẳn đơn này?') && deleteOrder(o.id).then(load)} className="px-2 py-1.5 rounded-lg bg-zinc-100 text-zinc-500 text-xs font-bold">Xoá</button>

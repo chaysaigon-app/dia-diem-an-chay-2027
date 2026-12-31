@@ -10,8 +10,8 @@ export default function AdminOverviewPage() {
   useEffect(() => { getAdminOverviewCounts().then(setCounts).finally(() => setLoading(false)) }, [])
 
   const cards = counts ? [
-    { label: 'Sản phẩm chay',          val: counts.products,     badge: counts.pendingProducts ? `${counts.pendingProducts} chờ duyệt` : '',           href: '/admin/san-pham',     cls: 'bg-purple-50 text-purple-900' },
-    { label: 'Nhà hàng & Shop',        val: counts.shops,        badge: counts.claims ? `${counts.claims} claim mới` : '',                             href: '/admin/gian-hang',    cls: 'bg-fuchsia-50 text-fuchsia-900' },
+    { label: 'Sản phẩm chay',          val: counts.products,     badge: counts.pendingProducts ? `${counts.pendingProducts} chờ duyệt` : '',           href: '/admin/san-pham',     cls: 'bg-pink-50 text-pink-900' },
+    { label: 'Nhà hàng & Shop',        val: counts.shops,        badge: counts.claims ? `${counts.claims} claim mới` : '',                             href: '/admin/gian-hang',    cls: 'bg-pink-50 text-rose-900' },
     { label: 'Đơn hàng toàn sàn',      val: counts.orders,       badge: counts.pendingOrders ? `${counts.pendingOrders} đơn mới` : '',                 href: '/admin/don-hang',     cls: 'bg-amber-50 text-amber-900' },
     { label: 'VIP Member (>10 SP)',    val: counts.pendingVipSellerReqs, badge: counts.pendingVipSellerReqs ? 'Đơn chờ duyệt' : '',                     href: '/admin/vip-member',   cls: 'bg-yellow-50 text-amber-900' },
     { label: 'Ăn Chay Sống Khoẻ',      val: counts.articles,     badge: counts.pendingReports ? `${counts.pendingReports} báo cáo` : '',              href: '/admin/tin-tuc',      cls: 'bg-emerald-50 text-emerald-900' },

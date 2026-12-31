@@ -40,13 +40,13 @@ export default function ReviewSection({ targetType, targetId, title }) {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 shadow-sm">
-      <h2 className="font-black text-base text-purple-950 mb-4">
+    <div className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 shadow-sm">
+      <h2 className="font-black text-base text-pink-950 mb-4">
         {title || `⭐ Đánh giá khách hàng (${items.length})`}
       </h2>
 
       {user ? (
-        <form onSubmit={handleSubmit} className="bg-purple-50/60 rounded-xl p-3.5 mb-5 space-y-3 border border-purple-100">
+        <form onSubmit={handleSubmit} className="bg-pink-50/60 rounded-xl p-3.5 mb-5 space-y-3 border border-pink-100">
           <div className="flex items-center gap-1">
             <span className="text-xs font-bold text-zinc-600 mr-2">Chấm điểm:</span>
             {[1, 2, 3, 4, 5].map(s => (
@@ -58,7 +58,7 @@ export default function ReviewSection({ targetType, targetId, title }) {
           </div>
           <textarea value={content} onChange={e => setContent(e.target.value)} rows={3}
             placeholder="Chia sẻ chất lượng sản phẩm, tốc độ giao hàng, phục vụ..."
-            className="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500 resize-none" />
+            className="w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500 resize-none" />
           <ImagePicker value={images} onChange={setImages} max={3} folder="reviews" label="Ảnh thực tế (tuỳ chọn)" />
           {err && <p className="text-xs text-rose-600 font-bold">❌ {err}</p>}
           <button type="submit" disabled={saving}
@@ -67,9 +67,9 @@ export default function ReviewSection({ targetType, targetId, title }) {
           </button>
         </form>
       ) : (
-        <div className="bg-purple-50/50 rounded-xl p-4 mb-5 text-center border border-purple-100">
+        <div className="bg-pink-50/50 rounded-xl p-4 mb-5 text-center border border-pink-100">
           <p className="text-sm text-zinc-600 mb-2">Đăng nhập để viết đánh giá thực tế</p>
-          <Link href="/dang-nhap" className="inline-block bg-purple-600 text-white text-xs font-extrabold px-4 py-2 rounded-full">
+          <Link href="/dang-nhap" className="inline-block bg-pink-600 text-white text-xs font-extrabold px-4 py-2 rounded-full">
             Đăng nhập ngay
           </Link>
         </div>
@@ -78,12 +78,12 @@ export default function ReviewSection({ targetType, targetId, title }) {
       {loading ? <p className="text-sm text-zinc-400 text-center py-6">Đang tải...</p>
       : items.length === 0 ? <p className="text-sm text-zinc-400 text-center py-6">Chưa có đánh giá nào.</p>
       : (
-        <div className="divide-y divide-purple-50">
+        <div className="divide-y divide-pink-50">
           {items.map(c => (
             <div key={c.id} className="py-3.5 first:pt-0">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-full bg-purple-100 text-purple-800 text-xs font-black flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-full bg-pink-100 text-pink-800 text-xs font-black flex items-center justify-center">
                     {(c.userName || 'T')[0].toUpperCase()}
                   </span>
                   <div>
@@ -104,7 +104,7 @@ export default function ReviewSection({ targetType, targetId, title }) {
                 <div className="flex gap-2 mt-2 pl-9 flex-wrap">
                   {c.images.map((u, i) => (
                     <a key={i} href={u} target="_blank" rel="noreferrer">
-                      <img src={u} alt="" className="w-16 h-16 object-cover rounded-lg border border-purple-100" />
+                      <img src={u} alt="" className="w-16 h-16 object-cover rounded-lg border border-pink-100" />
                     </a>
                   ))}
                 </div>

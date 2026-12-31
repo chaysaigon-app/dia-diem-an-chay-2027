@@ -10,7 +10,7 @@ import {
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
-const inp = 'w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600'
+const inp = 'w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600'
 const lbl = 'block text-xs font-bold text-zinc-600 uppercase mb-1'
 
 export default function DangBaiPage() {
@@ -63,9 +63,9 @@ export default function DangBaiPage() {
 
   if (loading) return <div className="p-10 text-center text-zinc-400">⏳ Đang tải...</div>
   if (!user) return (
-    <div className="max-w-md mx-auto p-6 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-3">
+    <div className="max-w-md mx-auto p-6 mt-8 bg-white rounded-3xl border border-pink-100 text-center space-y-3">
       <div className="text-4xl">💯</div>
-      <h1 className="font-black text-lg text-purple-950">Đăng nhập để đăng bán miễn phí</h1>
+      <h1 className="font-black text-lg text-pink-950">Đăng nhập để đăng bán miễn phí</h1>
       <p className="text-sm text-zinc-500">Không thu phí sàn · Không hoa hồng · Mở gian hàng nhà hàng chay &amp; chia sẻ bài viết Sống Khoẻ.</p>
       <Link href="/dang-nhap" className="inline-block bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-full">Đăng nhập ngay</Link>
     </div>
@@ -142,12 +142,12 @@ export default function DangBaiPage() {
   const telHref  = buildTel(adminCt.phoneAdmin || adminCt.zaloAdmin)
 
   if (done) return (
-    <div className="max-w-md mx-auto p-8 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-4">
+    <div className="max-w-md mx-auto p-8 mt-8 bg-white rounded-3xl border border-pink-100 text-center space-y-4">
       <div className="text-5xl">🎉</div>
-      <h2 className="font-black text-xl text-purple-700">{done.title}</h2>
+      <h2 className="font-black text-xl text-pink-700">{done.title}</h2>
       <div className="flex flex-col gap-2">
         <Link href={done.href} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm">Xem ngay →</Link>
-        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-bold text-sm">Đăng thêm</button>
+        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-pink-50 text-pink-800 font-bold text-sm">Đăng thêm</button>
       </div>
     </div>
   )
@@ -159,14 +159,14 @@ export default function DangBaiPage() {
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPop(false)}>
           <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="text-5xl">⭐</div>
-            <h2 className="font-black text-xl text-purple-950">Bạn đã đăng đủ {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
+            <h2 className="font-black text-xl text-pink-950">Bạn đã đăng đủ {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
             <p className="text-sm text-zinc-600 leading-relaxed">
               Muốn đăng nhiều hơn {FREE_PRODUCT_LIMIT} sản phẩm? Hãy <strong>liên hệ trực tiếp Admin</strong> để kích hoạt tài khoản VIP đăng không giới hạn (vẫn <strong>0đ hoa hồng</strong> giao dịch).
             </p>
             <div className="flex flex-col gap-2 pt-1">
               {zaloHref && <a href={zaloHref} target="_blank" rel="noreferrer" className="w-full py-3 rounded-xl bg-blue-600 text-white font-black text-sm shadow">💬 Nhắn Zalo Liên Hệ Admin</a>}
               {telHref && <a href={telHref} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">📞 Gọi Admin: {adminCt.phoneAdmin}</a>}
-              <Link href="/nang-cap-vip" className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-xs border border-purple-200">📝 Gửi thông tin yêu cầu cho Admin</Link>
+              <Link href="/nang-cap-vip" className="w-full py-2.5 rounded-xl bg-pink-50 text-pink-800 font-extrabold text-xs border border-pink-200">📝 Gửi thông tin yêu cầu cho Admin</Link>
               <button onClick={() => setPop(false)} className="w-full py-2 text-xs text-zinc-400 font-bold">Đóng lại</button>
             </div>
           </div>
@@ -174,21 +174,21 @@ export default function DangBaiPage() {
       )}
 
       <div>
-        <span className="inline-block bg-yellow-300 text-purple-950 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full mb-1.5">
+        <span className="inline-block bg-yellow-300 text-pink-950 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full mb-1.5">
           💯 0đ Phí Sàn · Mua Bán Miễn Phí 100%
         </span>
-        <h1 className="text-xl sm:text-2xl font-black text-purple-950">➕ Đăng Bài Lên Chợ Chay</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-pink-950">➕ Đăng Bài Lên Chợ Chay</h1>
       </div>
 
       {/* 3 Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-purple-100">
+      <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-pink-100">
         {[
           ['product', '🛍️ Sản Phẩm'],
           ['shop',    '🏪 Nhà Hàng'],
           ['article', '🌿 Sống Khoẻ'],
         ].map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setErr('') }}
-            className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-purple-50'}`}>
+            className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-pink-50'}`}>
             {l}
           </button>
         ))}
@@ -199,19 +199,19 @@ export default function DangBaiPage() {
       {/* TAB 1: PRODUCT */}
       {tab === 'product' && (
         reachedLimit ? (
-          <div className="bg-white rounded-3xl border-2 border-purple-300 p-6 sm:p-8 text-center space-y-4 shadow-sm">
+          <div className="bg-white rounded-3xl border-2 border-pink-300 p-6 sm:p-8 text-center space-y-4 shadow-sm">
             <div className="text-5xl">⭐</div>
-            <h2 className="font-black text-xl text-purple-950">Gian hàng đã đăng {prodCount}/{FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
+            <h2 className="font-black text-xl text-pink-950">Gian hàng đã đăng {prodCount}/{FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
             <p className="text-sm text-zinc-600 max-w-md mx-auto">Bấm liên hệ Admin để mở đăng không giới hạn sản phẩm (hoặc xoá bớt sản phẩm cũ trong Kênh Nhà Hàng).</p>
             <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
               {zaloHref ? <a href={zaloHref} target="_blank" rel="noreferrer" className="px-6 py-3 rounded-xl bg-blue-600 text-white font-black text-sm shadow">💬 Liên hệ Admin (Zalo)</a>
                 : <Link href="/nang-cap-vip" className="px-6 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">💬 Liên hệ Admin</Link>}
               {telHref && <a href={telHref} className="px-5 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">📞 Gọi Admin</a>}
-              <Link href="/dashboard?tab=products" className="px-5 py-3 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-sm">Quản lý {prodCount} SP cũ</Link>
+              <Link href="/dashboard?tab=products" className="px-5 py-3 rounded-xl bg-pink-50 text-pink-800 font-extrabold text-sm">Quản lý {prodCount} SP cũ</Link>
             </div>
           </div>
         ) : (
-          <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
+          <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 space-y-4 shadow-sm">
             <ImagePicker value={pForm.images} onChange={v => setPForm(p => ({ ...p, images: v }))} max={5} folder="products" label="Ảnh sản phẩm *" />
             <div><label className={lbl}>Tên sản phẩm chay *</label><input value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Bún Huế Chay, Chả Lụa Chay 500g..." className={inp} /></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -234,7 +234,7 @@ export default function DangBaiPage() {
                 </div>
               </div>
               {Number(pForm.price) >= MIN_PRODUCT_PRICE && (
-                <div className="bg-purple-50/70 border border-purple-100 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
+                <div className="bg-pink-50/70 border border-pink-100 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
                   <span className="text-zinc-500 font-semibold">Hiển thị trên sàn:</span>
                   {Number(pForm.salePrice) >= MIN_PRODUCT_PRICE && Number(pForm.salePrice) < Number(pForm.price) ? (
                     <>
@@ -257,7 +257,7 @@ export default function DangBaiPage() {
             </div>
             <div><label className={lbl}>SĐT / Zalo nhận đơn</label><input value={pForm.shopPhone} onChange={e => setPForm(p => ({ ...p, shopPhone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
             <div><label className={lbl}>Mô tả sản phẩm</label><textarea value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} rows={4} placeholder="Thành phần thuần chay, bảo quản, hạn sử dụng..." className={inp + ' resize-none'} /></div>
-            <p className="text-[11px] text-purple-800 bg-purple-50 rounded-xl p-3">
+            <p className="text-[11px] text-pink-800 bg-pink-50 rounded-xl p-3">
               🚚 Khi khách đặt mua, khách sẽ chọn <strong>Nhận tại nhà hàng (Miễn phí)</strong> hoặc <strong>Giao tận nơi</strong> (bạn sẽ gọi &amp; báo phí ship trực tiếp trên Kênh Nhà Hàng).
             </p>
             <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-[11px] text-zinc-600 leading-relaxed">
@@ -272,8 +272,8 @@ export default function DangBaiPage() {
 
       {/* TAB 2: SHOP */}
       {tab === 'shop' && (
-        <form onSubmit={submitShop} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
-          <p className="text-xs text-purple-800 bg-purple-50 rounded-xl p-3 font-semibold">
+        <form onSubmit={submitShop} className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 space-y-4 shadow-sm">
+          <p className="text-xs text-pink-800 bg-pink-50 rounded-xl p-3 font-semibold">
             🏪 Hồ sơ Nhà hàng / Shop sau khi lưu sẽ tự động hiển thị trên mục <strong>Nhà Hàng &amp; Shop</strong> theo khu vực &amp; tỉnh thành của bạn.
           </p>
           <ImagePicker value={sForm.images} onChange={v => setSForm(p => ({ ...p, images: v }))} max={1} folder="shops" label="Logo / Ảnh Nhà hàng - Shop" />
@@ -286,10 +286,10 @@ export default function DangBaiPage() {
             <div><label className={lbl}>SĐT / Zalo *</label><input value={sForm.phone} onChange={e => setSForm(p => ({ ...p, phone: e.target.value }))} required inputMode="tel" placeholder="0901234567" className={inp} /></div>
             <div className="sm:col-span-2"><label className={lbl}>Giờ mở cửa</label><input value={sForm.hours} onChange={e => setSForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} /></div>
           </div>
-          <div className="border-t border-purple-50 pt-3 space-y-2">
+          <div className="border-t border-pink-50 pt-3 space-y-2">
             <div className="flex items-center justify-between">
               <label className={lbl + ' mb-0'}>📋 Menu tham khảo (tuỳ chọn)</label>
-              <button type="button" onClick={() => setSForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: '', category: 'Món chính' }] }))} className="text-xs font-extrabold text-purple-700">+ Thêm món</button>
+              <button type="button" onClick={() => setSForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: '', category: 'Món chính' }] }))} className="text-xs font-extrabold text-pink-700">+ Thêm món</button>
             </div>
             {sForm.sampleMenu.map((m, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2">
@@ -309,7 +309,7 @@ export default function DangBaiPage() {
 
       {/* TAB 3: VIẾT BÀI ĂN CHAY SỐNG KHOẺ (Với hướng dẫn giới hạn đề tài rõ ràng) */}
       {tab === 'article' && (
-        <form onSubmit={submitArticle} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
+        <form onSubmit={submitArticle} className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 space-y-4 shadow-sm">
           {/* Hướng dẫn giới hạn đề tài & cảnh báo chế tài */}
           <div className="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 text-xs text-rose-950 space-y-1.5">
             <p className="font-black text-rose-800 text-sm">{WELLNESS_RULES.title}</p>
@@ -350,8 +350,8 @@ export default function DangBaiPage() {
             <input value={aForm.tags} onChange={e => setAForm(p => ({ ...p, tags: e.target.value }))} placeholder="dinh dưỡng, đạm thực vật, sống khoẻ" className={inp} />
           </div>
 
-          <label className="flex items-start gap-2.5 bg-purple-50 border border-purple-200 rounded-xl p-3 text-xs text-purple-950 cursor-pointer">
-            <input type="checkbox" checked={aForm.agreed} onChange={e => setAForm(p => ({ ...p, agreed: e.target.checked }))} className="mt-0.5 accent-purple-600" />
+          <label className="flex items-start gap-2.5 bg-pink-50 border border-pink-200 rounded-xl p-3 text-xs text-pink-950 cursor-pointer">
+            <input type="checkbox" checked={aForm.agreed} onChange={e => setAForm(p => ({ ...p, agreed: e.target.checked }))} className="mt-0.5 accent-pink-600" />
             <span>Tôi cam kết bài viết chia sẻ kiến thức <strong>Ăn Chay Sống Khoẻ</strong>, không quảng cáo bán hàng, không spam và chấp nhận bị Admin gỡ bài / hạn chế tài khoản nếu vi phạm.</span>
           </label>
 

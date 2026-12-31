@@ -14,9 +14,9 @@ const SUB_NAV = [
 const HOT_KEYWORDS = ['Chả lụa chay', 'Cơm chay', 'Nước tương', 'Đồ khô', 'Cấp đông', 'Sữa hạt']
 
 const BOTTOM_LINKS = [
-  { href: '/',          icon: '🛍️', label: 'Sản Phẩm' },
+  { href: '/',          icon: '🪷', label: 'Đầm Sen' },
   { href: '/gian-hang', icon: '🏪', label: 'Nhà Hàng' },
-  { href: '/dang-bai',  icon: '➕', label: 'Đăng 0đ', primary: true },
+  { href: '/dang-bai',  icon: '➕', label: 'Bán 0đ', primary: true },
   { href: '/tin-tuc',   icon: '🌿', label: 'Sống Khoẻ' },
   { href: '/dashboard', icon: '👤', label: 'Tôi' },
 ]
@@ -37,23 +37,23 @@ export default function LayoutShell({ children }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f2f8] text-zinc-900">
-      <header className="sticky top-0 z-40 shadow-md">
-        {/* Top Zero-Fee Strip */}
-        <div className="bg-[#3b0764] text-purple-100 text-[11px] font-semibold">
+    <div className="min-h-screen flex flex-col text-zinc-900">
+      <header className="sticky top-0 z-40 shadow-md shadow-pink-900/10">
+        {/* Top Utility Strip — Sắc Xanh Lá Sen nâng đỡ đài sen hồng */}
+        <div className="bg-[#064e3b] text-emerald-50 text-[11px] font-semibold border-b border-emerald-700/40">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-[32px] py-1 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
-              <span className="inline-flex items-center gap-1 bg-yellow-400 text-purple-950 font-black px-2 py-0.5 rounded-full text-[10px] flex-shrink-0">
-                💯 MUA BÁN MIỄN PHÍ 100%
+              <span className="inline-flex items-center gap-1 bg-yellow-300 text-pink-950 font-black px-2.5 py-0.5 rounded-full text-[10px] flex-shrink-0 shadow-sm">
+                🪷 MUA BÁN MIỄN PHÍ 100%
               </span>
-              <span className="text-purple-100/95 whitespace-nowrap">
-                Không thu phí sàn · 0đ hoa hồng người mua &amp; người bán
+              <span className="text-emerald-100/95 whitespace-nowrap">
+                Đầm sen chay tịnh · Không thu phí sàn · 0đ hoa hồng người mua &amp; người bán
               </span>
             </div>
             <div className="hidden md:flex items-center gap-3 flex-shrink-0">
-              <Link href="/dashboard?tab=selling" className="hover:text-yellow-300">💰 Kênh Bán &amp; Doanh Thu</Link>
+              <Link href="/dashboard?tab=selling" className="hover:text-yellow-300 transition-colors">💰 Kênh Bán &amp; Doanh Thu</Link>
               <span className="opacity-30">|</span>
-              <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua Của Tôi</Link>
+              <Link href="/don-hang" className="hover:text-yellow-300 transition-colors">📦 Đơn Mua Của Tôi</Link>
               {isAdmin && (
                 <>
                   <span className="opacity-30">|</span>
@@ -64,50 +64,62 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
-        {/* Main Purple-Fuchsia Bar */}
-        <div className="bg-mall-gradient text-white">
-          <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
+        {/* Main Bar — Hồng Cánh Sen rực rỡ mà thanh nhã + hoạ tiết cánh sen mờ */}
+        <div className="bg-mall-gradient lotus-water-bg text-white relative overflow-hidden">
+          {/* Subtle decorative lotus petals SVG */}
+          <svg aria-hidden="true" className="pointer-events-none absolute -left-8 -bottom-6 w-40 h-24 opacity-15 text-pink-100" viewBox="0 0 160 90" fill="currentColor">
+            <ellipse cx="45" cy="78" rx="42" ry="14" />
+            <path d="M55 72 C42 42 52 18 72 10 C78 32 76 56 62 74 Z" />
+            <path d="M68 72 C74 36 92 18 112 22 C102 46 88 64 72 74 Z" />
+          </svg>
+          <svg aria-hidden="true" className="pointer-events-none absolute right-2 -top-4 w-44 h-28 opacity-15 text-yellow-200 hidden sm:block" viewBox="0 0 180 100" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <ellipse cx="120" cy="60" rx="52" ry="16" />
+            <ellipse cx="120" cy="60" rx="32" ry="10" />
+            <ellipse cx="120" cy="60" rx="14" ry="4" />
+          </svg>
+
+          <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white text-purple-700 flex items-center justify-center text-xl sm:text-2xl shadow-sm group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white/95 text-pink-600 flex items-center justify-center text-xl sm:text-2xl shadow-md shadow-pink-950/20 ring-2 ring-pink-200/70 group-hover:scale-105 transition-transform">
                 🪷
               </div>
               <div className="hidden sm:block leading-tight">
-                <p className="font-black text-base tracking-tight text-white">
-                  CHỢ CHAY <span className="text-yellow-300">VN</span>
+                <p className="font-black text-base tracking-tight text-white drop-shadow-sm">
+                  CHỢ CHAY <span className="text-yellow-200">ĐẦM SEN</span>
                 </p>
-                <p className="text-[10px] text-yellow-200 font-extrabold">MUA BÁN MIỄN PHÍ 100%</p>
+                <p className="text-[10px] text-pink-100 font-bold">Chay Tịnh · Miễn Phí 100%</p>
               </div>
             </Link>
 
             <div className="flex-1 min-w-0">
-              <form onSubmit={submitSearch} className="flex items-center bg-white rounded-xl p-1 shadow-inner">
+              <form onSubmit={submitSearch} className="flex items-center bg-white/95 rounded-2xl p-1 shadow-inner ring-1 ring-pink-200/60">
                 <input value={kw} onChange={e => setKw(e.target.value)}
-                  placeholder="Tìm sản phẩm chay, món ăn chay, tên nhà hàng..."
+                  placeholder="Tìm sản phẩm chay, món ăn chay, nhà hàng thanh tịnh..."
                   className="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent" />
-                <button type="submit" className="bg-cta-gradient hover:opacity-95 text-white font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-1.5 rounded-lg flex-shrink-0">
+                <button type="submit" className="bg-cta-gradient hover:opacity-95 text-white font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-1.5 rounded-xl flex-shrink-0 shadow-sm">
                   🔍
                 </button>
               </form>
-              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1 text-[11px] text-purple-100/90">
+              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1.5 text-[11px] text-pink-100/95">
                 {HOT_KEYWORDS.map(k => (
-                  <Link key={k} href={`/san-pham?q=${encodeURIComponent(k)}`} className="hover:text-yellow-300">{k}</Link>
+                  <Link key={k} href={`/san-pham?q=${encodeURIComponent(k)}`} className="hover:text-yellow-200 transition-colors">{k}</Link>
                 ))}
               </div>
             </div>
 
             <div className="flex items-center gap-2 flex-shrink-0">
-              <Link href="/dang-bai" className="hidden sm:inline-flex items-center gap-1 bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm">
+              <Link href="/dang-bai" className="hidden sm:inline-flex items-center gap-1 bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm transition-colors">
                 + Đăng Bán 0đ
               </Link>
-              <Link href="/don-hang" title="Đơn mua của tôi" className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white text-lg">
+              <Link href="/don-hang" title="Đơn mua của tôi" className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white text-lg transition-colors">
                 📦
               </Link>
 
               {user ? (
                 <div className="relative">
                   <button onClick={() => setMenuOpen(p => !p)}
-                    className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl px-2 py-1.5">
-                    <span className="w-6 h-6 rounded-lg bg-yellow-400 text-purple-950 text-xs font-black flex items-center justify-center">
+                    className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/30 rounded-xl px-2 py-1.5 transition-colors">
+                    <span className="w-6 h-6 rounded-lg bg-yellow-300 text-pink-950 text-xs font-black flex items-center justify-center">
                       {(profile?.displayName || user.displayName || 'U')[0].toUpperCase()}
                     </span>
                     <span className="hidden lg:block text-xs font-bold max-w-[85px] truncate">
@@ -117,19 +129,19 @@ export default function LayoutShell({ children }) {
                   {menuOpen && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                      <div className="absolute right-0 mt-2 w-56 bg-white text-zinc-900 rounded-2xl shadow-2xl border border-purple-100 py-1.5 z-50 text-sm">
-                        <div className="px-4 py-2.5 border-b border-purple-50 bg-purple-50/50">
-                          <p className="font-extrabold text-purple-950 truncate">{profile?.displayName || user.displayName}</p>
+                      <div className="absolute right-0 mt-2 w-56 bg-white text-zinc-900 rounded-2xl shadow-2xl border border-pink-100 py-1.5 z-50 text-sm">
+                        <div className="px-4 py-2.5 border-b border-pink-50 bg-pink-50/60">
+                          <p className="font-extrabold text-pink-950 truncate">{profile?.displayName || user.displayName}</p>
                           <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
                         </div>
-                        <Link href="/dashboard?tab=buying" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🛍️ Đơn mua &amp; Tiền đã mua</Link>
-                        <Link href="/dashboard?tab=selling" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">💰 Đơn bán &amp; Doanh thu</Link>
-                        <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">👤 Quản lý tài khoản</Link>
-                        <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">➕ Đăng bán miễn phí</Link>
+                        <Link href="/dashboard?tab=buying" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">🛍️ Đơn mua &amp; Tiền đã mua</Link>
+                        <Link href="/dashboard?tab=selling" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">💰 Đơn bán &amp; Doanh thu</Link>
+                        <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">👤 Quản lý tài khoản</Link>
+                        <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">➕ Đăng bán miễn phí</Link>
                         {isAdmin && (
                           <>
-                            <div className="my-1 border-t border-purple-100" />
-                            <Link href="/admin" onClick={() => setMenuOpen(false)} className="block px-4 py-2 text-purple-700 font-black hover:bg-purple-50">⚙️ Quản trị Admin</Link>
+                            <div className="my-1 border-t border-pink-100" />
+                            <Link href="/admin" onClick={() => setMenuOpen(false)} className="block px-4 py-2 text-pink-700 font-black hover:bg-pink-50">⚙️ Quản trị Admin</Link>
                           </>
                         )}
                         <div className="my-1 border-t border-zinc-100" />
@@ -140,7 +152,7 @@ export default function LayoutShell({ children }) {
                   )}
                 </div>
               ) : (
-                <Link href="/dang-nhap" className="bg-white hover:bg-yellow-300 text-purple-900 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm">
+                <Link href="/dang-nhap" className="bg-white hover:bg-yellow-200 text-pink-900 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm transition-colors">
                   Đăng nhập
                 </Link>
               )}
@@ -149,14 +161,14 @@ export default function LayoutShell({ children }) {
         </div>
 
         {/* Clean 3-Tab Sub-Navigation */}
-        <div className="bg-white border-b border-purple-100">
+        <div className="bg-white/95 backdrop-blur border-b border-pink-100">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {SUB_NAV.map(item => {
               const active = pathname === item.href || pathname?.startsWith(item.href + '/')
               return (
                 <Link key={item.href} href={item.href}
                   className={`flex-shrink-0 px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 transition-colors ${
-                    active ? 'border-purple-600 text-purple-700 bg-purple-50/40' : 'border-transparent text-zinc-600 hover:text-purple-700'
+                    active ? 'border-pink-600 text-pink-700 bg-pink-50/60' : 'border-transparent text-zinc-600 hover:text-pink-700'
                   }`}>
                   {item.label}
                 </Link>
@@ -168,52 +180,52 @@ export default function LayoutShell({ children }) {
 
       <main className="flex-1 pb-20 md:pb-10">{children}</main>
 
-      {/* Footer — Quy định & Miễn trừ đặt gọn tại đây */}
-      <footer className="bg-white border-t-4 border-purple-600 mt-8 pb-20 md:pb-0">
-        <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
-          <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-xs text-purple-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Footer — Đầm sen thanh tịnh + Quy định & Miễn trừ */}
+      <footer className="bg-white border-t-4 border-pink-500 mt-10 pb-20 md:pb-0 relative overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 py-6 space-y-5 relative z-10">
+          <div className="bg-gradient-to-r from-pink-50 via-rose-50/70 to-emerald-50 border border-pink-200 rounded-2xl p-4 text-xs text-pink-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="font-black text-sm text-purple-900 mb-1">💯 Sàn Mua Bán Miễn Phí 100% · {PLATFORM_DISCLAIMER.title}</p>
+              <p className="font-black text-sm text-pink-900 mb-1">🪷 Sàn Mua Bán Miễn Phí 100% · {PLATFORM_DISCLAIMER.title}</p>
               <p className="leading-relaxed text-zinc-700">{PLATFORM_DISCLAIMER.short}</p>
             </div>
-            <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-purple-700 text-white font-extrabold text-xs text-center">
+            <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-cta-gradient text-white font-extrabold text-xs text-center shadow-sm">
               ⚖️ Xem Quy Định &amp; Miễn Trừ →
             </Link>
           </div>
 
           <div className="hidden md:grid grid-cols-4 gap-6 text-xs text-zinc-500 pt-2">
             <div className="col-span-2">
-              <p className="font-black text-purple-950 text-base mb-1.5">🪷 CHỢ CHAY VN · diadiemanchay.com</p>
+              <p className="font-black text-pink-950 text-base mb-1.5">🪷 CHỢ CHAY ĐẦM SEN · diadiemanchay.com</p>
               <p className="leading-relaxed max-w-md">
-                Sàn kết nối trực tiếp người mua và nhà hàng chay — <strong>KHÔNG THU PHÍ</strong> người mua, <strong>KHÔNG CHIẾT KHẤU</strong> người bán, mua bán hoàn toàn miễn phí.
+                Không gian mua sắm thuần chay an lành — <strong>KHÔNG THU PHÍ</strong> người mua, <strong>KHÔNG CHIẾT KHẤU</strong> nhà hàng, mua bán hoàn toàn miễn phí.
               </p>
             </div>
             <div className="space-y-1.5">
               <p className="font-extrabold text-zinc-900 uppercase">Danh mục chính</p>
-              <Link href="/san-pham" className="block hover:text-purple-700">🛍️ Sản phẩm chay</Link>
-              <Link href="/gian-hang" className="block hover:text-purple-700">🏪 Nhà hàng &amp; Shop chay</Link>
-              <Link href="/tin-tuc" className="block hover:text-purple-700">🌿 Ăn Chay Sống Khoẻ</Link>
+              <Link href="/san-pham" className="block hover:text-pink-700">🛍️ Sản phẩm chay</Link>
+              <Link href="/gian-hang" className="block hover:text-pink-700">🏪 Nhà hàng &amp; Shop chay</Link>
+              <Link href="/tin-tuc" className="block hover:text-pink-700">🌿 Ăn Chay Sống Khoẻ</Link>
             </div>
             <div className="space-y-1.5">
               <p className="font-extrabold text-zinc-900 uppercase">Quy định &amp; Kênh bán</p>
-              <Link href="/quy-dinh" className="block hover:text-purple-700 font-bold text-purple-800">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
-              <Link href="/dang-bai" className="block hover:text-purple-700">➕ Mở gian hàng &amp; Đăng bán 0đ</Link>
-              <Link href="/dashboard" className="block hover:text-purple-700">🏪 Kênh Nhà Hàng / Báo giá ship</Link>
+              <Link href="/quy-dinh" className="block hover:text-pink-700 font-bold text-pink-800">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
+              <Link href="/dang-bai" className="block hover:text-pink-700">➕ Mở gian hàng &amp; Đăng bán 0đ</Link>
+              <Link href="/dashboard" className="block hover:text-pink-700">🏪 Kênh Nhà Hàng / Báo giá ship</Link>
             </div>
           </div>
         </div>
       </footer>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-purple-100 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(109,40,217,0.10)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-100 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(190,24,93,0.10)]">
         {BOTTOM_LINKS.map(item => {
           const dest = item.href === '/dashboard' && !user ? '/dang-nhap' : item.href
           const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href)
           return (
             <Link key={item.href} href={dest}
-              className={`flex flex-col items-center justify-center flex-1 py-0.5 ${item.primary || active ? 'text-purple-700' : 'text-zinc-400'}`}>
+              className={`flex flex-col items-center justify-center flex-1 py-0.5 ${item.primary || active ? 'text-pink-700' : 'text-zinc-400'}`}>
               <span className={item.primary
-                ? 'w-10 h-10 -mt-4 rounded-2xl bg-cta-gradient text-white flex items-center justify-center text-lg shadow-lg shadow-purple-500/40 border-2 border-white'
+                ? 'w-10 h-10 -mt-4 rounded-2xl bg-cta-gradient text-white flex items-center justify-center text-lg shadow-lg shadow-pink-500/40 border-2 border-white'
                 : 'text-lg leading-none'}>
                 {item.icon}
               </span>

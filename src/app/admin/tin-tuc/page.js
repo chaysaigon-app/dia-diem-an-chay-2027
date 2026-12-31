@@ -10,7 +10,7 @@ import {
 import { WELLNESS_TOPICS, WELLNESS_TOPIC_MAP, fmtDate } from '@/lib/constants'
 
 const EMPTY = { title: '', topic: 'dinh-duong', summary: '', contentHtml: '', tags: '', cover: [] }
-const inp = 'w-full rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white'
+const inp = 'w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white'
 
 export default function AdminAnChaySongKhoePage() {
   const [items, setItems]     = useState([])
@@ -59,35 +59,35 @@ export default function AdminAnChaySongKhoePage() {
     <AdminShell title="🌿 Quản lý Ăn Chay Sống Khoẻ & Báo Cáo Vi Phạm">
       <div className="space-y-4">
         <div className="flex gap-2 flex-wrap">
-          <button onClick={() => setTab('list')} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'list' ? 'bg-cta-gradient text-white' : 'bg-white border border-purple-100'}`}>
+          <button onClick={() => setTab('list')} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'list' ? 'bg-cta-gradient text-white' : 'bg-white border border-pink-100'}`}>
             🌿 Bài viết ({items.length})
           </button>
-          <button onClick={() => setTab('reports')} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'reports' ? 'bg-rose-600 text-white' : 'bg-white border border-purple-100'}`}>
+          <button onClick={() => setTab('reports')} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'reports' ? 'bg-rose-600 text-white' : 'bg-white border border-pink-100'}`}>
             🚩 Báo cáo vi phạm / gian lận {pendingReports > 0 && <span className="ml-1 bg-yellow-300 text-rose-900 px-1.5 py-0.5 rounded-full">{pendingReports}</span>}
           </button>
-          <button onClick={() => { setEditId(null); setForm(EMPTY); setTab('form') }} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'form' ? 'bg-cta-gradient text-white' : 'bg-white border border-purple-100'}`}>
+          <button onClick={() => { setEditId(null); setForm(EMPTY); setTab('form') }} className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === 'form' ? 'bg-cta-gradient text-white' : 'bg-white border border-pink-100'}`}>
             + Viết bài mới
           </button>
         </div>
 
-        {msg && <div className="bg-purple-50 border border-purple-200 text-purple-900 text-xs font-bold p-3 rounded-xl">{msg}</div>}
+        {msg && <div className="bg-pink-50 border border-pink-200 text-pink-900 text-xs font-bold p-3 rounded-xl">{msg}</div>}
 
         {/* TAB: ARTICLES */}
         {tab === 'list' && (
-          <div className="bg-white rounded-2xl border border-purple-100 divide-y divide-purple-50">
+          <div className="bg-white rounded-2xl border border-pink-100 divide-y divide-pink-50">
             {items.length === 0 ? <p className="p-8 text-center text-zinc-400 text-sm">Chưa có bài viết nào.</p>
             : items.map(a => (
               <div key={a.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[11px] mb-0.5">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">{WELLNESS_TOPIC_MAP[a.topic] || 'Sống khoẻ'}</span>
-                    <span className={`px-2 py-0.5 rounded-full font-bold ${a.status === 'published' ? 'bg-purple-50 text-purple-700' : 'bg-zinc-100 text-zinc-500'}`}>{a.status}</span>
+                    <span className={`px-2 py-0.5 rounded-full font-bold ${a.status === 'published' ? 'bg-pink-50 text-pink-700' : 'bg-zinc-100 text-zinc-500'}`}>{a.status}</span>
                   </div>
-                  <Link href={`/tin-tuc/${a.slug}`} target="_blank" className="font-bold text-sm text-zinc-900 hover:text-purple-700">{a.title}</Link>
+                  <Link href={`/tin-tuc/${a.slug}`} target="_blank" className="font-bold text-sm text-zinc-900 hover:text-pink-700">{a.title}</Link>
                   <p className="text-xs text-zinc-400">✍️ {a.authorName || 'Ban biên tập'} · {fmtDate(a.createdAt)}</p>
                 </div>
                 <div className="flex gap-1.5 flex-wrap">
-                  <button onClick={() => openEdit(a)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700">Sửa</button>
+                  <button onClick={() => openEdit(a)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700">Sửa</button>
                   <button onClick={() => updateArticleStatus(a.id, a.status === 'published' ? 'hidden' : 'published').then(load)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-600">
                     {a.status === 'published' ? 'Ẩn bài' : 'Hiện lại'}
                   </button>
@@ -108,7 +108,7 @@ export default function AdminAnChaySongKhoePage() {
           <div className="space-y-3">
             {reports.length === 0 ? <div className="bg-white rounded-2xl p-8 text-center text-zinc-400 text-sm">Chưa có báo cáo vi phạm / gian lận nào.</div>
             : reports.map(r => (
-              <div key={r.id} className={`bg-white rounded-2xl border-2 p-4 space-y-2 ${r.status === 'pending' ? 'border-rose-200' : 'border-purple-50 opacity-70'}`}>
+              <div key={r.id} className={`bg-white rounded-2xl border-2 p-4 space-y-2 ${r.status === 'pending' ? 'border-rose-200' : 'border-pink-50 opacity-70'}`}>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2 text-xs">
                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black uppercase">{r.targetType}</span>
@@ -136,7 +136,7 @@ export default function AdminAnChaySongKhoePage() {
 
         {/* TAB: FORM */}
         {tab === 'form' && (
-          <form onSubmit={handleSave} className="bg-white rounded-2xl border border-purple-100 p-5 space-y-3.5 max-w-3xl">
+          <form onSubmit={handleSave} className="bg-white rounded-2xl border border-pink-100 p-5 space-y-3.5 max-w-3xl">
             <ImagePicker value={form.cover} onChange={v => setForm(p => ({ ...p, cover: v }))} max={1} folder="articles" label="Ảnh bìa (tuỳ chọn)" />
             <select value={form.topic} onChange={e => setForm(p => ({ ...p, topic: e.target.value }))} className={inp}>
               {WELLNESS_TOPICS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}

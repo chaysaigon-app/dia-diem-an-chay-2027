@@ -12,7 +12,7 @@ import {
   FREE_PRODUCT_LIMIT, isUserVip, addMonths, fmtVnd, fmtDate, buildZalo,
 } from '@/lib/constants'
 
-const inp = 'w-full rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-purple-600'
+const inp = 'w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-pink-600'
 
 export default function AdminVipMemberPage() {
   const [tab, setTab]           = useState('requests') // requests | active | settings
@@ -66,7 +66,7 @@ export default function AdminVipMemberPage() {
   return (
     <AdminShell title={`⭐ VIP Member Website (Đăng >${FREE_PRODUCT_LIMIT} SP)`}>
       <div className="space-y-4">
-        <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 text-xs text-purple-900">
+        <div className="bg-pink-50 border border-pink-200 rounded-2xl p-3.5 text-xs text-pink-900">
           ⭐ Khu vực này quản lý riêng <strong>VIP Member trên Website</strong> (cho phép nhà hàng/shop đăng trên {FREE_PRODUCT_LIMIT} sản phẩm) — <strong>độc lập hoàn toàn</strong> với tool VIP Group Facebook.
         </div>
 
@@ -77,7 +77,7 @@ export default function AdminVipMemberPage() {
             ['settings', '⚙️ Bảng giá & STK VIP Web'],
           ].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === k ? 'bg-cta-gradient text-white' : 'bg-white border border-purple-100 text-zinc-700'}`}>
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold ${tab === k ? 'bg-cta-gradient text-white' : 'bg-white border border-pink-100 text-zinc-700'}`}>
               {l}
             </button>
           ))}
@@ -89,7 +89,7 @@ export default function AdminVipMemberPage() {
           <div className="space-y-3">
             {requests.length === 0 ? <div className="bg-white rounded-2xl p-8 text-center text-zinc-400 text-sm">Chưa có yêu cầu nâng cấp VIP Member nào.</div>
             : requests.map(r => (
-              <div key={r.id} className="bg-white rounded-2xl border border-purple-100 p-4 space-y-2.5">
+              <div key={r.id} className="bg-white rounded-2xl border border-pink-100 p-4 space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <p className="font-black text-zinc-900">{r.userName || 'Thành viên'} <span className="text-xs font-normal text-zinc-400">({r.userEmail})</span></p>
@@ -117,7 +117,7 @@ export default function AdminVipMemberPage() {
         )}
 
         {tab === 'active' && (
-          <div className="bg-white rounded-2xl border border-purple-100 divide-y divide-purple-50">
+          <div className="bg-white rounded-2xl border border-pink-100 divide-y divide-pink-50">
             {vipUsers.length === 0 ? <p className="p-8 text-center text-zinc-400 text-sm">Chưa có nhà bán hàng nào đang là VIP Member.</p>
             : vipUsers.map(u => {
               const active = isUserVip(u)
@@ -130,8 +130,8 @@ export default function AdminVipMemberPage() {
                     </p>
                   </div>
                   <div className="flex gap-1.5 flex-wrap">
-                    <button onClick={() => renewUser(u, 1)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700">+1 tháng</button>
-                    <button onClick={() => renewUser(u, 3)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700">+3 tháng</button>
+                    <button onClick={() => renewUser(u, 1)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700">+1 tháng</button>
+                    <button onClick={() => renewUser(u, 3)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700">+3 tháng</button>
                     <button onClick={() => revokeUser(u)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600">Gỡ VIP</button>
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export default function AdminVipMemberPage() {
 
         {tab === 'settings' && (
           <form onSubmit={async e => { e.preventDefault(); await saveVipSellerConfig(cfg); setMsg('✅ Đã lưu bảng giá & STK VIP Member Website') }}
-            className="bg-white rounded-2xl border border-purple-100 p-5 space-y-4 max-w-2xl">
+            className="bg-white rounded-2xl border border-pink-100 p-5 space-y-4 max-w-2xl">
             <div>
               <p className="font-black text-sm mb-2">💰 Bảng giá VIP Member Website (&gt;{FREE_PRODUCT_LIMIT} sản phẩm)</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

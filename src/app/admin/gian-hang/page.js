@@ -19,7 +19,7 @@ const EMPTY = {
   bankName: '', bankAccount: '', bankOwner: '',
   logo: [], cover: [], spaceImages: [], menuPhotos: [], sampleMenu: [], verified: false, status: 'active',
 }
-const inp = 'w-full rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-purple-600'
+const inp = 'w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white focus:outline-none focus:border-pink-600'
 
 export default function AdminGianHangPage() {
   const [tab, setTab]           = useState('list') // list | form | claims | bulk
@@ -119,23 +119,23 @@ export default function AdminGianHangPage() {
               ['bulk', '📥 Import JSON'],
             ].map(([k, l]) => (
               <button key={k} onClick={() => { if (k === 'form' && tab !== 'form') { setEditId(null); setForm(EMPTY) } setTab(k) }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold ${tab === k ? 'bg-cta-gradient text-white' : 'bg-white border border-purple-100 text-zinc-700'}`}>
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold ${tab === k ? 'bg-cta-gradient text-white' : 'bg-white border border-pink-100 text-zinc-700'}`}>
                 {l}
               </button>
             ))}
           </div>
-          <button onClick={handleFullExport} className="px-3.5 py-2 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-extrabold">
+          <button onClick={handleFullExport} className="px-3.5 py-2 rounded-xl bg-pink-50 text-pink-800 border border-pink-200 text-xs font-extrabold">
             ⬇️ Export toàn bộ JSON
           </button>
         </div>
 
-        {msg && <div className="bg-purple-50 border border-purple-200 text-purple-900 text-xs font-bold p-3 rounded-xl">{msg}</div>}
+        {msg && <div className="bg-pink-50 border border-pink-200 text-pink-900 text-xs font-bold p-3 rounded-xl">{msg}</div>}
 
         {tab === 'list' && (
           <>
-            <form onSubmit={e => { e.preventDefault(); load() }} className="bg-white rounded-2xl border border-purple-100 p-3.5 flex flex-wrap gap-2">
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Tìm tên quán, tên shop, địa chỉ..." className="flex-1 min-w-[200px] rounded-xl border border-purple-200 px-3 py-2 text-sm" />
-              <select value={province} onChange={e => setProvince(e.target.value)} className="rounded-xl border border-purple-200 px-3 py-2 text-sm bg-white">
+            <form onSubmit={e => { e.preventDefault(); load() }} className="bg-white rounded-2xl border border-pink-100 p-3.5 flex flex-wrap gap-2">
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Tìm tên quán, tên shop, địa chỉ..." className="flex-1 min-w-[200px] rounded-xl border border-pink-200 px-3 py-2 text-sm" />
+              <select value={province} onChange={e => setProvince(e.target.value)} className="rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white">
                 <option value="">Tất cả 34 tỉnh thành</option>
                 <option value="Chưa phân loại">⚠️ Chưa phân loại</option>
                 {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
@@ -143,9 +143,9 @@ export default function AdminGianHangPage() {
               <button type="submit" className="bg-cta-gradient text-white text-xs font-bold px-4 py-2 rounded-xl">Tìm</button>
             </form>
 
-            <div className="bg-white rounded-2xl border border-purple-100 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-pink-100 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-purple-50 text-xs text-purple-900 border-b">
+                <thead className="bg-pink-50 text-xs text-pink-900 border-b">
                   <tr>
                     <th className="text-left p-3">Nhà hàng / Gian hàng</th>
                     <th className="text-left p-3">Tỉnh thành</th>
@@ -153,26 +153,26 @@ export default function AdminGianHangPage() {
                     <th className="text-right p-3">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-purple-50">
+                <tbody className="divide-y divide-pink-50">
                   {loading ? <tr><td colSpan={4} className="p-8 text-center text-zinc-400">⏳ Đang tải...</td></tr>
                   : items.map(s => (
-                    <tr key={s.id} className="hover:bg-purple-50/30">
+                    <tr key={s.id} className="hover:bg-pink-50/30">
                       <td className="p-3">
-                        <Link href={`/shop/${s.slug || s.id}`} target="_blank" className="font-bold text-zinc-900 hover:text-purple-700">
-                          {s.name} {s.verified && <span className="text-purple-600 text-xs">✓</span>}
+                        <Link href={`/shop/${s.slug || s.id}`} target="_blank" className="font-bold text-zinc-900 hover:text-pink-700">
+                          {s.name} {s.verified && <span className="text-pink-600 text-xs">✓</span>}
                         </Link>
                         <p className="text-xs text-zinc-400 line-clamp-1">{SHOP_TYPE_MAP[s.type]} · {s.address || 'Chưa có địa chỉ'}</p>
                       </td>
                       <td className="p-3 text-xs font-bold">{s.province || 'Chưa phân loại'}</td>
                       <td className="p-3 text-xs">
                         <div className="flex gap-1 flex-wrap mb-0.5">
-                          {s.expressDelivery !== false && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-purple-950 font-bold text-[10px]">⚡ Hoả tốc</span>}
-                          {s.standardDelivery && <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-bold text-[10px]">🚚 Toàn quốc</span>}
+                          {s.expressDelivery !== false && <span className="px-1.5 py-0.5 rounded bg-yellow-100 text-pink-950 font-bold text-[10px]">⚡ Hoả tốc</span>}
+                          {s.standardDelivery && <span className="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 font-bold text-[10px]">🚚 Toàn quốc</span>}
                         </div>
                         <p className="text-zinc-400">{s.phone || '—'} · {(s.sampleMenu || []).length} món · {(s.menuPhotos || []).length} ảnh menu</p>
                       </td>
                       <td className="p-3 text-right whitespace-nowrap space-x-1">
-                        <button onClick={() => openEdit(s)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700">Sửa</button>
+                        <button onClick={() => openEdit(s)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700">Sửa</button>
                         <button onClick={() => adminUpdateShop(s.id, { verified: !s.verified }).then(load)}
                           className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">{s.verified ? 'Gỡ ✓' : 'Cấp ✓'}</button>
                         <button onClick={() => adminUpdateShop(s.id, { status: s.status === 'active' ? 'hidden' : 'active' }).then(load)}
@@ -189,7 +189,7 @@ export default function AdminGianHangPage() {
         )}
 
         {tab === 'form' && (
-          <form onSubmit={handleSave} className="bg-white rounded-2xl border border-purple-100 p-5 space-y-4 max-w-3xl">
+          <form onSubmit={handleSave} className="bg-white rounded-2xl border border-pink-100 p-5 space-y-4 max-w-3xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Tên Nhà hàng / Shop *</label><input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required className={inp} /></div>
               <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Địa chỉ</label><input value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} className={inp} /></div>
@@ -216,11 +216,11 @@ export default function AdminGianHangPage() {
               <div><label className="text-xs font-bold text-zinc-500">Zalo</label><input value={form.zalo} onChange={e => setForm(p => ({ ...p, zalo: e.target.value }))} className={inp} /></div>
             </div>
 
-            <div className="flex flex-wrap gap-4 text-xs font-bold bg-purple-50 p-3 rounded-xl">
+            <div className="flex flex-wrap gap-4 text-xs font-bold bg-pink-50 p-3 rounded-xl">
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.expressDelivery} onChange={e => setForm(p => ({ ...p, expressDelivery: e.target.checked }))} /> ⚡ Hoả tốc</label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.standardDelivery} onChange={e => setForm(p => ({ ...p, standardDelivery: e.target.checked }))} /> 🚚 Toàn quốc</label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.pickupAvailable} onChange={e => setForm(p => ({ ...p, pickupAvailable: e.target.checked }))} /> 🏪 Tại quán</label>
-              <label className="flex items-center gap-1.5 text-purple-700"><input type="checkbox" checked={form.verified} onChange={e => setForm(p => ({ ...p, verified: e.target.checked }))} /> ✓ Xác minh chính chủ</label>
+              <label className="flex items-center gap-1.5 text-pink-700"><input type="checkbox" checked={form.verified} onChange={e => setForm(p => ({ ...p, verified: e.target.checked }))} /> ✓ Xác minh chính chủ</label>
             </div>
 
             <ImagePicker value={form.logo} onChange={v => setForm(p => ({ ...p, logo: v }))} max={1} folder="shops" label="Logo / Ảnh bìa chính" />
@@ -230,7 +230,7 @@ export default function AdminGianHangPage() {
             <div className="border-t pt-3 space-y-2">
               <div className="flex justify-between items-center">
                 <p className="font-bold text-sm">📋 Menu tham khảo ({form.sampleMenu.length})</p>
-                <button type="button" onClick={() => setForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: 0, category: 'Món chính' }] }))} className="text-xs font-extrabold text-purple-700">+ Thêm món</button>
+                <button type="button" onClick={() => setForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: 0, category: 'Món chính' }] }))} className="text-xs font-extrabold text-pink-700">+ Thêm món</button>
               </div>
               {form.sampleMenu.map((m, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center">
@@ -255,11 +255,11 @@ export default function AdminGianHangPage() {
           <div className="space-y-3">
             {claims.length === 0 ? <div className="bg-white rounded-2xl p-8 text-center text-zinc-400 text-sm">Chưa có yêu cầu nhận gian hàng.</div>
             : claims.map(c => (
-              <div key={c.id} className="bg-white rounded-2xl border border-purple-100 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div key={c.id} className="bg-white rounded-2xl border border-pink-100 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm">
                   <p className="font-black text-zinc-900">{c.shopName}</p>
                   <p className="text-xs text-zinc-600">Chủ quán: <strong>{c.ownerName}</strong> · SĐT: <strong>{c.ownerPhone}</strong> · {fmtDate(c.createdAt)}</p>
-                  {c.proofImage && <a href={c.proofImage} target="_blank" rel="noreferrer" className="text-xs text-purple-700 underline">Xem ảnh chứng minh →</a>}
+                  {c.proofImage && <a href={c.proofImage} target="_blank" rel="noreferrer" className="text-xs text-pink-700 underline">Xem ảnh chứng minh →</a>}
                 </div>
                 <div className="flex gap-2">
                   {c.status === 'pending' ? (
@@ -275,11 +275,11 @@ export default function AdminGianHangPage() {
         )}
 
         {tab === 'bulk' && (
-          <div className="bg-white rounded-2xl border border-purple-100 p-5 space-y-3 max-w-3xl">
+          <div className="bg-white rounded-2xl border border-pink-100 p-5 space-y-3 max-w-3xl">
             <p className="font-black text-sm">📥 Import hàng loạt Nhà hàng / Shop chay từ JSON (KHÔNG cần lat/lng)</p>
             <textarea value={bulkJson} onChange={e => setBulkJson(e.target.value)} rows={10}
               placeholder='[{"name":"Veggie Saigon","address":"76 Thủ Khoa Huân, Sơn Trà","province":"Đà Nẵng","phone":"0901234567","expressDelivery":true}]'
-              className="w-full rounded-xl border border-purple-200 p-3 font-mono text-xs" />
+              className="w-full rounded-xl border border-pink-200 p-3 font-mono text-xs" />
             <button onClick={handleBulkImport} disabled={bulkBusy || !bulkJson.trim()} className="bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-xl">
               {bulkBusy ? '⏳ Đang import...' : '🚀 Chạy Import'}
             </button>

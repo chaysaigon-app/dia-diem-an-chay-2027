@@ -50,45 +50,45 @@ export default function DangKyPage() {
 
   return (
     <div className="max-w-md mx-auto px-4 py-8 sm:py-10">
-      <div className="bg-white rounded-3xl border border-purple-100 p-6 sm:p-8 shadow-sm space-y-5">
+      <div className="bg-white rounded-3xl border border-pink-100 p-6 sm:p-8 shadow-sm space-y-5">
         <div className="text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-mall-gradient text-white text-3xl flex items-center justify-center shadow mb-3">🪷</div>
-          <h1 className="text-2xl font-black text-purple-950">Đăng ký trong 30 giây</h1>
+          <h1 className="text-2xl font-black text-pink-950">Đăng ký trong 30 giây</h1>
           <p className="text-xs text-zinc-500 mt-1">Mua bán chay miễn phí 100% · Quản lý đơn hàng &amp; doanh thu dễ dàng</p>
         </div>
 
         <button type="button" onClick={handleGoogle} disabled={busy}
-          className="w-full py-3 rounded-xl border-2 border-purple-200 bg-purple-50/40 hover:bg-purple-50 font-extrabold text-sm text-purple-950 flex items-center justify-center gap-2 transition-colors">
+          className="w-full py-3 rounded-xl border-2 border-pink-200 bg-pink-50/40 hover:bg-pink-50 font-extrabold text-sm text-pink-950 flex items-center justify-center gap-2 transition-colors">
           <span>🔵</span> Đăng ký nhanh 1 chạm bằng Google
         </button>
 
         <div className="flex items-center gap-3 text-[11px] font-bold text-zinc-400">
-          <div className="flex-1 h-px bg-purple-100" /><span>hoặc dùng Email</span><div className="flex-1 h-px bg-purple-100" />
+          <div className="flex-1 h-px bg-pink-100" /><span>hoặc dùng Email</span><div className="flex-1 h-px bg-pink-100" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-[11px] font-bold text-zinc-500 mb-1">Họ tên hoặc Tên Nhà hàng *</label>
             <input value={form.displayName} onChange={e => setForm(p => ({ ...p, displayName: e.target.value }))} required placeholder="VD: Nguyễn Minh / Quán Chay Bình An"
-              className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600" />
+              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600" />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-zinc-500 mb-1">Số điện thoại / Zalo (để giao nhận hàng)</label>
             <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} placeholder="0901234567" inputMode="tel"
-              className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600" />
+              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600" />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-zinc-500 mb-1">Email *</label>
             <input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required placeholder="ban@gmail.com" autoComplete="email"
-              className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600" />
+              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600" />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-zinc-500 mb-1">Mật khẩu (tối thiểu 6 ký tự) *</label>
             <div className="relative">
               <input type={showPw ? 'text' : 'password'} value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required placeholder="Nhập mật khẩu" autoComplete="new-password"
-                className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 pr-11 text-sm focus:outline-none focus:border-purple-600" />
+                className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 pr-11 text-sm focus:outline-none focus:border-pink-600" />
               <button type="button" onClick={() => setShowPw(v => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 hover:text-purple-700">
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 hover:text-pink-700">
                 {showPw ? 'Ẩn' : 'Hiện'}
               </button>
             </div>
@@ -103,7 +103,7 @@ export default function DangKyPage() {
         </form>
 
         <p className="text-center text-xs text-zinc-500">
-          Đã có tài khoản? <Link href={`/dang-nhap${redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-purple-700 font-extrabold underline">Đăng nhập ngay</Link>
+          Đã có tài khoản? <Link href={`/dang-nhap${redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-pink-700 font-extrabold underline">Đăng nhập ngay</Link>
         </p>
       </div>
     </div>

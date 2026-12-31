@@ -19,7 +19,7 @@ export default function AnChaySongKhoePage() {
     <div className="max-w-6xl mx-auto px-3 sm:px-4 py-5 space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-purple-950">🌿 Ăn Chay Sống Khoẻ</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-pink-950">🌿 Ăn Chay Sống Khoẻ</h1>
           <p className="text-xs text-zinc-500">Góc chia sẻ kiến thức dinh dưỡng, sức khoẻ &amp; lối sống chay từ cộng đồng và các nhà hàng chay</p>
         </div>
         <Link href="/dang-bai?tab=article" className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-sm">
@@ -39,12 +39,12 @@ export default function AnChaySongKhoePage() {
       {/* Topic filter pills */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         <button onClick={() => setTopic('')}
-          className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold ${!topic ? 'bg-cta-gradient text-white shadow-sm' : 'bg-white border border-purple-100 text-zinc-600'}`}>
+          className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold ${!topic ? 'bg-cta-gradient text-white shadow-sm' : 'bg-white border border-pink-100 text-zinc-600'}`}>
           ✨ Tất cả bài viết
         </button>
         {WELLNESS_TOPICS.map(t => (
           <button key={t.value} onClick={() => setTopic(t.value)}
-            className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold ${topic === t.value ? 'bg-cta-gradient text-white shadow-sm' : 'bg-white border border-purple-100 text-zinc-600'}`}>
+            className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold ${topic === t.value ? 'bg-cta-gradient text-white shadow-sm' : 'bg-white border border-pink-100 text-zinc-600'}`}>
             {t.label}
           </button>
         ))}
@@ -53,7 +53,7 @@ export default function AnChaySongKhoePage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{[...Array(4)].map((_, i) => <div key={i} className="h-28 rounded-2xl bg-white animate-pulse" />)}</div>
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl p-10 text-center border border-purple-100 space-y-2">
+        <div className="bg-white rounded-2xl p-10 text-center border border-pink-100 space-y-2">
           <p className="text-4xl">🌿</p>
           <p className="text-sm font-bold text-zinc-600">Chưa có bài viết trong chuyên mục này.</p>
           <Link href="/dang-bai?tab=article" className="inline-block bg-emerald-600 text-white text-xs font-black px-5 py-2.5 rounded-xl">

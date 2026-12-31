@@ -181,7 +181,7 @@ export default function AdminVipFacebookPage() {
             ['Đang hiệu lực', activeCount, 'bg-green-50 text-green-800'],
             ['Sắp hết hạn ≤7d', expiringCount, 'bg-amber-50 text-amber-800'],
             ['Đã hết hạn', expiredCount, 'bg-red-50 text-red-700'],
-            ['Đơn chờ duyệt', pendingReqs.length, 'bg-purple-50 text-purple-800'],
+            ['Đơn chờ duyệt', pendingReqs.length, 'bg-pink-50 text-pink-800'],
           ].map(([l, v, cls]) => (
             <div key={l} className={`rounded-2xl p-3.5 ${cls}`}>
               <p className="text-2xl font-black">{v}</p>

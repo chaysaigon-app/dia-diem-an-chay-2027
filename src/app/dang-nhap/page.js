@@ -54,40 +54,40 @@ export default function DangNhapPage() {
 
   return (
     <div className="max-w-md mx-auto px-4 py-8 sm:py-10">
-      <div className="bg-white rounded-3xl border border-purple-100 p-6 sm:p-8 shadow-sm space-y-5">
+      <div className="bg-white rounded-3xl border border-pink-100 p-6 sm:p-8 shadow-sm space-y-5">
         <div className="text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-mall-gradient text-white text-3xl flex items-center justify-center shadow mb-3">🪷</div>
-          <h1 className="text-2xl font-black text-purple-950">Đăng nhập</h1>
+          <h1 className="text-2xl font-black text-pink-950">Đăng nhập</h1>
           <p className="text-xs text-zinc-500 mt-1">Quản lý đơn hàng, lịch sử mua sắm, doanh thu bán &amp; gian hàng chay</p>
         </div>
 
         <button type="button" onClick={handleGoogle} disabled={busy}
-          className="w-full py-3 rounded-xl border-2 border-purple-200 bg-purple-50/40 hover:bg-purple-50 font-extrabold text-sm text-purple-950 flex items-center justify-center gap-2 transition-colors">
+          className="w-full py-3 rounded-xl border-2 border-pink-200 bg-pink-50/40 hover:bg-pink-50 font-extrabold text-sm text-pink-950 flex items-center justify-center gap-2 transition-colors">
           <span>🔵</span> Đăng nhập 1 chạm với Google
         </button>
 
         <div className="flex items-center gap-3 text-[11px] font-bold text-zinc-400">
-          <div className="flex-1 h-px bg-purple-100" /><span>hoặc Email &amp; Mật khẩu</span><div className="flex-1 h-px bg-purple-100" />
+          <div className="flex-1 h-px bg-pink-100" /><span>hoặc Email &amp; Mật khẩu</span><div className="flex-1 h-px bg-pink-100" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-[11px] font-bold text-zinc-500 mb-1">Email</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="ban@gmail.com" autoComplete="email"
-              className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-600" />
+              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600" />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-[11px] font-bold text-zinc-500">Mật khẩu</label>
-              <button type="button" onClick={handleReset} className="text-[11px] font-bold text-purple-700 hover:underline">
+              <button type="button" onClick={handleReset} className="text-[11px] font-bold text-pink-700 hover:underline">
                 Quên mật khẩu?
               </button>
             </div>
             <div className="relative">
               <input type={showPw ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required placeholder="Nhập mật khẩu" autoComplete="current-password"
-                className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 pr-11 text-sm focus:outline-none focus:border-purple-600" />
+                className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 pr-11 text-sm focus:outline-none focus:border-pink-600" />
               <button type="button" onClick={() => setShowPw(v => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 hover:text-purple-700">
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 hover:text-pink-700">
                 {showPw ? 'Ẩn' : 'Hiện'}
               </button>
             </div>
@@ -103,7 +103,7 @@ export default function DangNhapPage() {
         </form>
 
         <p className="text-center text-xs text-zinc-500">
-          Chưa có tài khoản? <Link href={`/dang-ky${redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-purple-700 font-extrabold underline">Đăng ký miễn phí ngay</Link>
+          Chưa có tài khoản? <Link href={`/dang-ky${redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-pink-700 font-extrabold underline">Đăng ký miễn phí ngay</Link>
         </p>
       </div>
     </div>
