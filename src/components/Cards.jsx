@@ -1,13 +1,10 @@
 import Link from 'next/link'
-import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, fmtVnd, buildMapsDir, isOpenNow } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, WELLNESS_TOPIC_MAP, fmtVnd, fmtDate, buildMapsDir, isOpenNow } from '@/lib/constants'
 
 export function ProductCard({ p }) {
   const thumb = p.images?.[0]
   const hasDiscount = p.originalPrice > p.price && p.price > 0
   const discountPct = hasDiscount ? Math.round((1 - p.price / p.originalPrice) * 100) : 0
-  const rawMethods = p.shippingMethods || ['pickup', 'delivery']
-  const hasPickup   = rawMethods.includes('pickup')
-  const hasDelivery = rawMethods.includes('delivery') || rawMethods.includes('express') || rawMethods.includes('standard')
 
   return (
     <Link href={`/san-pham/${p.id}`}
@@ -28,9 +25,9 @@ export function ProductCard({ p }) {
             -{discountPct}%
           </span>
         )}
-        {hasDelivery && (
-          <span className="absolute bottom-1.5 left-1.5 bg-purple-950/85 backdrop-blur-sm text-yellow-300 text-[9px] font-black px-1.5 py-0.5 rounded">
-            🚚 Giao tận nơi
+        {p.isVegan !== false && (
+          <span className="absolute bottom-1.5 left-1.5 bg-purple-950/80 backdrop-blur-sm text-yellow-300 text-[9px] font-black px-1.5 py-0.5 rounded">
+            🌱 Thuần chay
           </span>
         )}
       </div>
@@ -41,14 +38,14 @@ export function ProductCard({ p }) {
         </h3>
 
         <div className="flex flex-wrap gap-1 mt-1.5 mb-2">
-          {hasPickup && (
-            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-              🏪 Tại quán 0đ
+          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 truncate max-w-[115px]">
+            {(PRODUCT_CAT_MAP[p.category] || 'Sản phẩm chay').replace(/^\S+\s*/, '')}
+          </span>
+          {p.shopName && (
+            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 truncate max-w-[100px]">
+              {p.shopName}
             </span>
           )}
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 truncate max-w-[100px]">
-            {(PRODUCT_CAT_MAP[p.category] || 'Đồ chay').replace(/^\S+\s*/, '')}
-          </span>
         </div>
 
         <div className="mt-auto">
@@ -107,10 +104,10 @@ export function ShopCard({ s }) {
             {s.avgRating > 0 && <span className="text-[10px] font-extrabold text-amber-500">★ {s.avgRating}</span>}
           </div>
           <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-1">{s.name}</h3>
-          <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">📍 {s.address || s.province}</p>
-          <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">🏪 Tại quán 0đ</span>
-            <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-bold">🚚 Giao tận nơi</span>
+          <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">📍 {s.address ? `${s.address}, ` : ''}{s.province}</p>
+          <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+            {s.hours && <span>🕐 {s.hours}</span>}
+            {(s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0) && <span className="text-purple-700 font-bold">📋 Có menu</span>}
           </div>
         </div>
       </Link>
@@ -143,12 +140,15 @@ export function ArticleCard({ a }) {
       {a.coverImage ? (
         <img src={a.coverImage} alt={a.title} loading="lazy" className="w-24 h-20 rounded-xl object-cover flex-shrink-0" />
       ) : (
-        <div className="w-14 h-14 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center text-2xl flex-shrink-0">🥗</div>
+        <div className="w-16 h-16 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl flex-shrink-0">🌿</div>
       )}
       <div className="flex-1 min-w-0">
-        <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700 mb-1">
-          🥗 Sức khoẻ &amp; Dinh dưỡng
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap mb-1">
+          <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+            {WELLNESS_TOPIC_MAP[a.topic] || '🌿 Ăn Chay Sống Khoẻ'}
+          </span>
+          <span className="text-[10px] text-zinc-400">✍️ {a.authorName || 'Ban biên tập'} · {fmtDate(a.createdAt)}</span>
+        </div>
         <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-2">{a.title}</h3>
         {a.summary && <p className="text-xs text-zinc-500 line-clamp-2 mt-1">{a.summary}</p>}
       </div>

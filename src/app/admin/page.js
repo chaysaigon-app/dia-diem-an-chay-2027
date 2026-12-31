@@ -14,7 +14,7 @@ export default function AdminOverviewPage() {
     { label: 'Nhà hàng & Shop',        val: counts.shops,        badge: counts.claims ? `${counts.claims} claim mới` : '',                             href: '/admin/gian-hang',    cls: 'bg-fuchsia-50 text-fuchsia-900' },
     { label: 'Đơn hàng toàn sàn',      val: counts.orders,       badge: counts.pendingOrders ? `${counts.pendingOrders} đơn mới` : '',                 href: '/admin/don-hang',     cls: 'bg-amber-50 text-amber-900' },
     { label: 'VIP Member (>10 SP)',    val: counts.pendingVipSellerReqs, badge: counts.pendingVipSellerReqs ? 'Đơn chờ duyệt' : '',                     href: '/admin/vip-member',   cls: 'bg-yellow-50 text-amber-900' },
-    { label: 'Tin dinh dưỡng',         val: counts.articles,     badge: '',                                                                            href: '/admin/tin-tuc',      cls: 'bg-emerald-50 text-emerald-900' },
+    { label: 'Ăn Chay Sống Khoẻ',      val: counts.articles,     badge: counts.pendingReports ? `${counts.pendingReports} báo cáo` : '',              href: '/admin/tin-tuc',      cls: 'bg-emerald-50 text-emerald-900' },
     { label: 'Thành viên web',         val: counts.users,        badge: '',                                                                            href: '/admin/thanh-vien',   cls: 'bg-zinc-100 text-zinc-900' },
     { label: 'Tool VIP Group FB',      val: counts.vipFbMembers, badge: counts.pendingVipFbReqs ? `${counts.pendingVipFbReqs} chờ duyệt` : 'Độc lập',  href: '/admin/vip-facebook', cls: 'bg-blue-50 text-blue-900' },
   ] : []

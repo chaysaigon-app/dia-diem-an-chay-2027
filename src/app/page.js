@@ -2,32 +2,30 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { listProducts, listShops, listArticles } from '@/lib/db'
-import { PRODUCT_CATS } from '@/lib/constants'
+import { PRODUCT_CATS, REGIONS } from '@/lib/constants'
 import { ProductCard, ShopCard, ArticleCard } from '@/components/Cards'
 
 const QUICK_TILES = [
-  { href: '/san-pham?shipping=delivery', icon: '🚚', label: 'Giao Tận Nơi',   bg: 'from-purple-600 to-indigo-600' },
-  { href: '/san-pham?shipping=pickup',   icon: '🏪', label: 'Tại Quán (0đ)', bg: 'from-emerald-500 to-teal-600' },
-  { href: '/san-pham?cat=food',          icon: '🍜', label: 'Món Ăn Chay',   bg: 'from-fuchsia-500 to-rose-500' },
-  { href: '/san-pham?cat=frozen',        icon: '❄️', label: 'Cấp Đông',      bg: 'from-cyan-500 to-blue-600' },
-  { href: '/san-pham?cat=seasoning',     icon: '🧂', label: 'Gia Vị & Sốt',  bg: 'from-pink-500 to-purple-600' },
-  { href: '/san-pham?cat=dry',           icon: '🫘', label: 'Đồ Khô & Hạt',  bg: 'from-amber-500 to-orange-500' },
-  { href: '/gian-hang',                  icon: '🍽️', label: 'Nhà Hàng Chay', bg: 'from-violet-500 to-purple-700' },
-  { href: '/tin-tuc',                    icon: '🥗', label: 'Dinh Dưỡng',    bg: 'from-sky-500 to-indigo-600' },
+  { href: '/san-pham?cat=food',      icon: '🍜', label: 'Món Ăn Chay',  bg: 'from-fuchsia-500 to-rose-500' },
+  { href: '/san-pham?cat=frozen',    icon: '❄️', label: 'Cấp Đông',     bg: 'from-cyan-500 to-blue-600' },
+  { href: '/san-pham?cat=seasoning', icon: '🧂', label: 'Gia Vị & Sốt', bg: 'from-pink-500 to-purple-600' },
+  { href: '/san-pham?cat=dry',       icon: '🫘', label: 'Đồ Khô & Hạt', bg: 'from-amber-500 to-orange-500' },
+  { href: '/san-pham?cat=cake',      icon: '🍰', label: 'Bánh Kẹo',     bg: 'from-rose-500 to-pink-600' },
+  { href: '/san-pham?cat=drink',     icon: '🍵', label: 'Sữa Hạt Trà',  bg: 'from-purple-600 to-indigo-600' },
+  { href: '/gian-hang',              icon: '🏪', label: 'Nhà Hàng',     bg: 'from-violet-500 to-purple-700' },
+  { href: '/tin-tuc',                icon: '🌿', label: 'Sống Khoẻ',    bg: 'from-emerald-500 to-teal-600' },
 ]
 
 const ZERO_FEE_PILLARS = [
   { icon: '💯', title: 'KHÔNG THU PHÍ SÀN',  sub: 'Mua bán miễn phí 100% cả hai phía' },
-  { icon: '🤝', title: '0Đ HOA HỒNG',        sub: 'Nhà hàng giữ trọn 100% tiền bán' },
-  { icon: '🏪', title: 'TẠI NHÀ HÀNG 0Đ',    sub: 'Đặt trước ghé lấy không phí ship' },
+  { icon: '🤝', title: '0Đ HOA HỒNG',        sub: 'Nhà hàng giữ trọn 100% doanh thu' },
+  { icon: '🏪', title: 'TẠI NHÀ HÀNG 0Đ',    sub: 'Chọn miễn phí khi bấm đặt hàng' },
   { icon: '💬', title: 'BÁO GIÁ SHIP TRƯỚC', sub: 'Giao tận nơi đồng ý giá mới giao' },
 ]
 
-const TOP_CITIES = ['TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng', 'Huế', 'Cần Thơ', 'Lâm Đồng']
-
 export default function HomePage() {
   const [cat, setCat]           = useState('')
-  const [shipFilter, setShip]   = useState('')
+  const [sort, setSort]         = useState('popular')
   const [products, setProducts] = useState([])
   const [featured, setFeatured] = useState([])
   const [shops, setShops]       = useState([])
@@ -36,7 +34,7 @@ export default function HomePage() {
 
   useEffect(() => {
     Promise.all([
-      listProducts({ pageSize: 20 }).then(r => {
+      listProducts({ sort: 'popular', pageSize: 20 }).then(r => {
         setProducts(r.items)
         setFeatured(r.items.slice(0, 5))
       }).catch(() => {}),
@@ -46,16 +44,14 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => {
-    if (!cat && !shipFilter && products.length) return
-    listProducts({ category: cat, shipping: shipFilter, pageSize: 20 })
-      .then(r => setProducts(r.items))
-      .catch(() => {})
-  }, [cat, shipFilter])
+    if (!cat && sort === 'popular' && products.length) return
+    listProducts({ category: cat, sort, pageSize: 20 }).then(r => setProducts(r.items)).catch(() => {})
+  }, [cat, sort])
 
   return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-3 sm:py-5 space-y-4 sm:space-y-5">
 
-      {/* 1. Banner Grid 8/4 — BOLD ZERO-FEE MARKETPLACE ADVERTISING */}
+      {/* 1. Zero-Fee Banner Grid 8/4 */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
         <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-mall-gradient text-white p-5 sm:p-8 flex flex-col justify-between min-h-[220px] sm:min-h-[260px] shadow-md">
           <div className="absolute -right-12 -top-12 w-60 h-60 rounded-full bg-fuchsia-400/25 blur-2xl pointer-events-none" />
@@ -69,7 +65,7 @@ export default function HomePage() {
               Sàn Đồ Chay <span className="text-yellow-300">Không Hoa Hồng</span><br className="hidden sm:block" /> Mua Bán Miễn Phí Trực Tiếp
             </h1>
             <p className="text-xs sm:text-sm text-purple-100/95 mt-2.5 leading-relaxed">
-              Không thu phí người mua, không chiết khấu nhà hàng. Mua đúng giá gốc tại quán — nhận tại nhà hàng <strong>0đ</strong> hoặc giao tận nơi <strong>báo phí ship trước</strong>.
+              Không thu phí người mua, không chiết khấu nhà hàng. Mua đúng giá gốc trực tiếp từ nhà hàng chay trên 34 tỉnh thành.
             </p>
           </div>
 
@@ -83,29 +79,28 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* 2 Side Zero-Fee Promo Cards (NO VIP!) */}
         <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-2.5">
           <Link href="/dang-bai"
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-fuchsia-600 to-rose-500 text-white flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
             <span className="text-[10px] font-black uppercase bg-yellow-300 text-purple-950 px-2.5 py-0.5 rounded-full w-fit">💯 0Đ PHÍ SÀN</span>
             <div className="mt-2">
               <p className="font-black text-sm sm:text-lg leading-snug">Bán Hàng Chay Miễn Phí</p>
-              <p className="text-[11px] text-pink-100 mt-1">0% hoa hồng · Không giữ tiền hộ · Khách thanh toán thẳng cho quán →</p>
+              <p className="text-[11px] text-pink-100 mt-1">0% hoa hồng · Nhà hàng tự báo phí ship &amp; nhận tiền trực tiếp →</p>
             </div>
           </Link>
 
-          <Link href="/gian-hang"
-            className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-700 to-purple-800 text-white flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-            <span className="text-[10px] font-black uppercase bg-white/20 text-white px-2.5 py-0.5 rounded-full w-fit">🚚 GIAO NHẬN RÕ RÀNG</span>
+          <Link href="/tin-tuc"
+            className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
+            <span className="text-[10px] font-black uppercase bg-white/20 text-white px-2.5 py-0.5 rounded-full w-fit">🌿 CỘNG ĐỒNG</span>
             <div className="mt-2">
-              <p className="font-black text-sm sm:text-lg leading-snug">Tại Quán 0đ · Giao Tận Nơi</p>
-              <p className="text-[11px] text-purple-100 mt-1">Nhà hàng gọi báo phí giao hàng để bạn đồng ý trước khi giao →</p>
+              <p className="font-black text-sm sm:text-lg leading-snug">Ăn Chay Sống Khoẻ</p>
+              <p className="text-[11px] text-emerald-100 mt-1">Đọc &amp; chia sẻ kiến thức dinh dưỡng, sức khoẻ thuần chay →</p>
             </div>
           </Link>
         </div>
       </section>
 
-      {/* 2. ZERO-FEE COMMITMENT BAR */}
+      {/* 2. 4 Zero-Fee Pillars */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {ZERO_FEE_PILLARS.map(item => (
           <div key={item.title} className="bg-white rounded-xl border border-purple-100 px-3 py-2.5 flex items-center gap-2.5 shadow-sm">
@@ -118,7 +113,7 @@ export default function HomePage() {
         ))}
       </section>
 
-      {/* 3. 8 Quick Icons */}
+      {/* 3. 8 Category Icons */}
       <section className="bg-white rounded-2xl border border-purple-100 p-3 sm:p-4 shadow-sm">
         <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3">
           {QUICK_TILES.map(t => (
@@ -139,9 +134,9 @@ export default function HomePage() {
             <div className="flex items-center gap-2">
               <span className="text-lg">🔥</span>
               <h2 className="font-black text-sm sm:text-base tracking-wide uppercase">Sản Phẩm Chay Nổi Bật</h2>
-              <span className="hidden sm:inline-block bg-yellow-300 text-purple-950 text-[10px] font-black px-2 py-0.5 rounded-full">GIÁ GỐC TẠI QUÁN</span>
+              <span className="hidden sm:inline-block bg-yellow-300 text-purple-950 text-[10px] font-black px-2 py-0.5 rounded-full">GIÁ GỐC 0Đ PHÍ</span>
             </div>
-            <Link href="/san-pham" className="text-xs font-extrabold text-yellow-200 hover:text-white">Xem tất cả →</Link>
+            <Link href="/san-pham" className="text-xs font-extrabold text-yellow-200 hover:text-white">Lọc như Shopee →</Link>
           </div>
           <div className="p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {featured.map(p => <ProductCard key={p.id} p={p} />)}
@@ -149,15 +144,15 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 5. Sản Phẩm Chay Hôm Nay */}
+      {/* 5. TAB 1 PREVIEW: Sản Phẩm Chay (Shopee Sort + Category Pills) */}
       <section className="space-y-3">
         <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b-2 border-purple-600 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-black text-sm sm:text-base text-purple-800 uppercase tracking-wide">🛍️ Sản Phẩm Chay Hôm Nay</h2>
-            <div className="flex gap-1.5">
-              {[['', 'Tất cả'], ['delivery', '🚚 Giao tận nơi'], ['pickup', '🏪 Tại quán (0đ)']].map(([k, l]) => (
-                <button key={k} onClick={() => setShip(k)}
-                  className={`px-3 py-1 rounded-full text-xs font-extrabold transition-colors ${shipFilter === k ? 'bg-purple-700 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100'}`}>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {[['popular', 'Phổ biến'], ['newest', 'Mới nhất'], ['bestselling', 'Bán chạy'], ['price_asc', 'Giá thấp → cao']].map(([k, l]) => (
+                <button key={k} onClick={() => setSort(k)}
+                  className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-extrabold transition-colors ${sort === k ? 'bg-purple-700 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100'}`}>
                   {l}
                 </button>
               ))}
@@ -196,28 +191,28 @@ export default function HomePage() {
             </div>
             <div className="text-center pt-1">
               <Link href="/san-pham" className="inline-block bg-white hover:bg-purple-600 hover:text-white text-purple-700 border-2 border-purple-200 font-black text-xs sm:text-sm px-8 py-2.5 rounded-xl transition-colors">
-                Xem toàn bộ sản phẩm chay →
+                Xem &amp; Lọc tất cả sản phẩm chay →
               </Link>
             </div>
           </>
         )}
       </section>
 
-      {/* 6. Nhà Hàng & Gian Hàng Chay */}
+      {/* 6. TAB 2 PREVIEW: Nhà Hàng & Shop Chay (Auto-listed with Region filters) */}
       <section className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 className="font-black text-base sm:text-lg text-purple-950">🏪 Nhà Hàng &amp; Nhà Bán Hàng Chay</h2>
-            <p className="text-xs text-zinc-500">Mua trực tiếp từ nhà hàng — 0đ phí trung gian, có địa chỉ, menu &amp; chỉ đường</p>
+            <h2 className="font-black text-base sm:text-lg text-purple-950">🏪 Nhà Hàng &amp; Shop Chay Đã Đăng Ký</h2>
+            <p className="text-xs text-zinc-500">Tự động cập nhật khi nhà hàng đăng ký · Lọc nhanh theo khu vực &amp; 34 tỉnh thành</p>
           </div>
-          <Link href="/gian-hang" className="text-xs font-extrabold text-purple-700 hover:underline">Xem 34 tỉnh thành →</Link>
+          <Link href="/gian-hang" className="text-xs font-extrabold text-purple-700 hover:underline">Xem tất cả →</Link>
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {TOP_CITIES.map(city => (
-            <Link key={city} href={`/gian-hang?province=${encodeURIComponent(city)}`}
-              className="flex-shrink-0 px-3 py-1 rounded-full bg-purple-50 hover:bg-purple-600 text-purple-800 hover:text-white text-xs font-bold transition-colors">
-              📍 {city}
+          {REGIONS.map(r => (
+            <Link key={r.value} href={`/gian-hang?region=${r.value}`}
+              className="flex-shrink-0 px-3.5 py-1.5 rounded-full bg-purple-50 hover:bg-purple-600 text-purple-800 hover:text-white text-xs font-extrabold transition-colors">
+              {r.label}
             </Link>
           ))}
         </div>
@@ -231,18 +226,28 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 7. Sức Khoẻ & Dinh Dưỡng */}
-      {articles.length > 0 && (
-        <section className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-black text-base text-purple-950">📰 Sức Khoẻ &amp; Dinh Dưỡng Chay</h2>
-            <Link href="/tin-tuc" className="text-xs font-extrabold text-purple-700 hover:underline">Xem thêm →</Link>
+      {/* 7. TAB 3 PREVIEW: Ăn Chay Sống Khoẻ */}
+      <section className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="font-black text-base sm:text-lg text-purple-950">🌿 Ăn Chay Sống Khoẻ</h2>
+            <p className="text-xs text-zinc-500">Chia sẻ kiến thức dinh dưỡng, sức khoẻ &amp; lối sống thuần chay từ cộng đồng &amp; nhà hàng</p>
           </div>
+          <div className="flex gap-2 items-center">
+            <Link href="/dang-bai?tab=article" className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
+              ✍️ Viết bài
+            </Link>
+            <Link href="/tin-tuc" className="text-xs font-extrabold text-purple-700 hover:underline">Đọc tất cả →</Link>
+          </div>
+        </div>
+        {articles.length === 0 ? (
+          <p className="text-center text-sm text-zinc-400 py-6">Chưa có bài viết nào. <Link href="/dang-bai?tab=article" className="text-emerald-700 font-bold underline">Viết bài chia sẻ đầu tiên →</Link></p>
+        ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {articles.map(a => <ArticleCard key={a.id} a={a} />)}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   )
 }

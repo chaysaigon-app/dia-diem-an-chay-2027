@@ -2,18 +2,18 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getProduct, getShopByIdOrSlug } from '@/lib/db'
-import { PRODUCT_CAT_MAP, SHIPPING_METHODS, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow } from '@/lib/constants'
 import ReviewSection from '@/components/ReviewSection'
 import QuickOrderModal from '@/components/QuickOrderModal'
+import ReportButton from '@/components/ReportButton'
 
 export default function ProductDetailPage({ params }) {
   const { id } = params
-  const [product, setProduct]       = useState(null)
-  const [shop, setShop]             = useState(null)
-  const [loading, setLoading]       = useState(true)
-  const [imgIdx, setImgIdx]         = useState(0)
-  const [pickedShip, setPickedShip] = useState('pickup')
-  const [showOrder, setShowOrder]   = useState(false)
+  const [product, setProduct]     = useState(null)
+  const [shop, setShop]           = useState(null)
+  const [loading, setLoading]     = useState(true)
+  const [imgIdx, setImgIdx]       = useState(0)
+  const [showOrder, setShowOrder] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -21,9 +21,6 @@ export default function ProductDetailPage({ params }) {
       const p = await getProduct(id)
       setProduct(p)
       if (p) {
-        const raw = p.shippingMethods?.length ? p.shippingMethods : ['pickup', 'delivery']
-        const normMethods = [...new Set(raw.map(m => (m === 'express' || m === 'standard') ? 'delivery' : m))]
-        setPickedShip(normMethods[0])
         const s = await getShopByIdOrSlug(p.shopId || p.shopSlug || p.sellerId).catch(() => null)
         setShop(s)
       }
@@ -36,8 +33,6 @@ export default function ProductDetailPage({ params }) {
   if (!product) return <div className="max-w-md mx-auto p-10 text-center"><p className="text-4xl mb-2">🪷</p><p className="font-bold mb-3">Không tìm thấy sản phẩm</p><Link href="/san-pham" className="text-purple-700 font-bold underline">← Sàn Chay</Link></div>
 
   const imgs = product.images || []
-  const raw = product.shippingMethods?.length ? product.shippingMethods : ['pickup', 'delivery']
-  const methods = [...new Set(raw.map(m => (m === 'express' || m === 'standard') ? 'delivery' : m))]
   const zalo = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
   const tel  = buildTel(shop?.phone || product.shopPhone)
   const open = isOpenNow(shop?.hours)
@@ -46,10 +41,13 @@ export default function ProductDetailPage({ params }) {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24 sm:pb-6">
-      <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-        <Link href="/" className="hover:text-purple-700">Trang chủ</Link><span>/</span>
-        <Link href="/san-pham" className="hover:text-purple-700">Sản phẩm chay</Link><span>/</span>
-        <span className="text-zinc-600 truncate">{product.name}</span>
+      <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Link href="/" className="hover:text-purple-700">Trang chủ</Link><span>/</span>
+          <Link href="/san-pham" className="hover:text-purple-700">Sản phẩm chay</Link><span>/</span>
+          <span className="text-zinc-600 truncate">{product.name}</span>
+        </div>
+        <ReportButton targetType="product" targetId={product.id} targetTitle={product.name} targetOwnerId={product.sellerId} label="🚩 Báo cáo gian lận" />
       </div>
 
       <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
@@ -72,6 +70,7 @@ export default function ProductDetailPage({ params }) {
         <div className="md:col-span-7 p-4 sm:p-6 flex flex-col">
           <div className="flex items-center gap-1.5 flex-wrap mb-2">
             {product.featured && <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cta-gradient text-white">★ Nổi bật</span>}
+            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-yellow-300 text-purple-950">💯 0đ Phí Sàn</span>
             <span className="text-[11px] font-bold text-zinc-400">{PRODUCT_CAT_MAP[product.category] || '📦 Khác'}</span>
           </div>
 
@@ -81,6 +80,7 @@ export default function ProductDetailPage({ params }) {
             <span className="text-amber-500 font-black">★ {product.rating || '5.0'} <span className="text-zinc-400 font-normal">({product.reviewCount || 0} đánh giá)</span></span>
             <span>|</span>
             <span>Đã bán <strong className="text-zinc-800">{product.soldCount || 0}</strong></span>
+            {product.province && product.province !== 'Chưa phân loại' && <><span>|</span><span>📍 {product.province}</span></>}
           </div>
 
           <div className="bg-gradient-to-r from-purple-50 to-fuchsia-50 border border-purple-100 rounded-2xl p-4 mb-4">
@@ -89,34 +89,15 @@ export default function ProductDetailPage({ params }) {
               {product.unit && product.price > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
               {hasDiscount && <span className="text-sm text-zinc-400 line-through">{fmtVnd(product.originalPrice)}</span>}
             </div>
-            <p className="text-[11px] text-purple-800 font-semibold mt-1">
-              💳 Thanh toán: Tiền mặt hoặc Chuyển khoản (hai bên tự thoả thuận · web không thu phí)
+            <p className="text-[11px] text-purple-800 font-semibold mt-1.5">
+              💳 Thanh toán Tiền mặt hoặc Chuyển khoản (tự thoả thuận) · Chọn <strong>Nhận tại nhà hàng (0đ)</strong> hoặc <strong>Giao tận nơi (báo giá trước)</strong> khi bấm đặt hàng.
             </p>
-          </div>
-
-          {/* 2 Hình thức giao nhận */}
-          <div className="mb-5">
-            <p className="text-xs font-extrabold text-zinc-500 uppercase mb-2">Chọn hình thức nhận hàng:</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {SHIPPING_METHODS.filter(m => methods.includes(m.value)).map(m => {
-                const active = pickedShip === m.value
-                return (
-                  <button key={m.value} type="button" onClick={() => setPickedShip(m.value)}
-                    className={`p-3 rounded-xl border-2 text-left transition-all ${active ? 'border-purple-600 bg-purple-50' : 'border-zinc-200 hover:border-purple-200'}`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-extrabold text-purple-950">{m.icon} {m.label}</span>
-                    </div>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">{m.desc}</p>
-                  </button>
-                )
-              })}
-            </div>
           </div>
 
           <div className="mt-auto hidden sm:flex gap-2.5">
             <button onClick={() => setShowOrder(true)}
               className="flex-1 py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 text-white font-black text-sm shadow-lg shadow-purple-500/25">
-              🛒 Đặt Hàng ({pickedShip === 'pickup' ? 'Nhận tại nhà hàng 0đ' : 'Giao tận nơi — Báo giá trước'})
+              🛒 Đặt Hàng Ngay
             </button>
             {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-5 py-3.5 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-sm border-2 border-purple-200">💬 Zalo</a>}
             {tel && <a href={tel} className="px-4 py-3.5 rounded-xl bg-zinc-100 text-zinc-800 font-extrabold text-sm">📞 Gọi</a>}
@@ -159,11 +140,11 @@ export default function ProductDetailPage({ params }) {
         {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3.5 py-2.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-extrabold">💬 Zalo</a>}
         {tel && <a href={tel} className="px-3.5 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold">📞 Gọi</a>}
         <button onClick={() => setShowOrder(true)} className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
-          🛒 Đặt · {fmtVnd(product.price)}
+          🛒 Đặt hàng · {fmtVnd(product.price)}
         </button>
       </div>
 
-      {showOrder && <QuickOrderModal product={product} shop={shop} defaultShipping={pickedShip} onClose={() => setShowOrder(false)} />}
+      {showOrder && <QuickOrderModal product={product} shop={shop} onClose={() => setShowOrder(false)} />}
     </div>
   )
 }

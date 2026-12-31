@@ -8,7 +8,30 @@ export const PROVINCES = [
   'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long',
 ]
 
-// Giới hạn sản phẩm miễn phí cho thành viên thường
+// Phân vùng 3 miền cho bộ lọc Khu vực -> Tỉnh/Thành
+export const REGIONS = [
+  {
+    value: 'mien-nam',
+    label: '🌴 Miền Nam',
+    provinces: ['TP. Hồ Chí Minh', 'Cần Thơ', 'Đồng Nai', 'Tây Ninh', 'Vĩnh Long', 'Đồng Tháp', 'An Giang', 'Bạc Liêu'],
+  },
+  {
+    value: 'mien-trung',
+    label: '🏖️ Miền Trung & Tây Nguyên',
+    provinces: ['Đà Nẵng', 'Huế', 'Thanh Hóa', 'Nghệ An', 'Hà Tĩnh', 'Quảng Trị', 'Quảng Ngãi', 'Gia Lai', 'Đắk Lắk', 'Khánh Hòa', 'Lâm Đồng'],
+  },
+  {
+    value: 'mien-bac',
+    label: '🏔️ Miền Bắc',
+    provinces: ['Hà Nội', 'Hải Phòng', 'Quảng Ninh', 'Bắc Giang', 'Phú Thọ', 'Hưng Yên', 'Ninh Bình', 'Thái Nguyên', 'Tuyên Quang', 'Lào Cai', 'Lạng Sơn', 'Cao Bằng', 'Sơn La', 'Điện Biên', 'Lai Châu'],
+  },
+]
+
+export function getRegionByProvince(province = '') {
+  const found = REGIONS.find(r => r.provinces.includes(province))
+  return found ? found.value : ''
+}
+
 export const FREE_PRODUCT_LIMIT = 10
 
 export const PRODUCT_CATS = [
@@ -23,14 +46,41 @@ export const PRODUCT_CATS = [
 ]
 export const PRODUCT_CAT_MAP = Object.fromEntries(PRODUCT_CATS.map(c => [c.value, c.label]))
 
-// 2 Hình thức giao nhận rõ ràng
+// Chủ đề hợp lệ của chuyên mục Ăn Chay Sống Khoẻ
+export const WELLNESS_TOPICS = [
+  { value: 'dinh-duong',  label: '🥗 Dinh dưỡng thực vật' },
+  { value: 'suc-khoe',    label: '💚 Sức khoẻ & Phòng bệnh' },
+  { value: 'loi-song',    label: '🌿 Lối sống chay lành mạnh' },
+  { value: 'kinh-nghiem', label: '✨ Kinh nghiệm ăn chay' },
+]
+export const WELLNESS_TOPIC_MAP = Object.fromEntries(WELLNESS_TOPICS.map(t => [t.value, t.label]))
+
+export const WELLNESS_RULES = {
+  title: '📌 Quy định đăng bài chuyên mục Ăn Chay Sống Khoẻ',
+  allowed: 'Chỉ đăng bài chia sẻ kiến thức dinh dưỡng thực vật, chăm sóc sức khoẻ, lối sống xanh và kinh nghiệm ăn chay hữu ích cho cộng đồng.',
+  forbidden: [
+    'KHÔNG dùng mục này để đăng bài quảng cáo bán hàng, rao vặt, khuyến mãi, chèn bảng giá hay câu kéo mua sản phẩm.',
+    'KHÔNG đăng nội dung không liên quan đến ăn chay & sức khoẻ, tin đồn sai sự thật, hoặc công kích cá nhân/nhà hàng khác.',
+    'Admin có quyền gỡ bài và HẠN CHẾ hoặc KHOÁ TÀI KHOẢN vĩnh viễn nếu vi phạm quy định đăng bài hoặc bị người dùng báo cáo gian lận, gian dối trong bán hàng và đăng bài.',
+  ],
+}
+
+export const REPORT_REASONS = [
+  'Quảng cáo bán hàng trá hình / Sai chuyên mục',
+  'Nội dung không liên quan đến ăn chay sống khoẻ',
+  'Gian lận, gian dối trong bán hàng / Giao hàng không đúng mô tả',
+  'Thông tin sai sự thật / Sản phẩm không phải đồ chay',
+  'Spam hoặc ngôn từ không phù hợp',
+]
+
+// 2 Hình thức giao nhận (chỉ hiển thị khi đặt hàng)
 export const SHIPPING_METHODS = [
   {
     value: 'pickup',
     icon:  '🏪',
     label: 'Nhận tại nhà hàng (Miễn phí)',
     short: 'Tại nhà hàng · 0đ',
-    desc:  'Đặt trước, ghé nhận trực tiếp tại nhà hàng / gian hàng — miễn phí giao hàng',
+    desc:  'Đặt trước, ghé nhận trực tiếp tại nhà hàng — miễn phí giao hàng',
   },
   {
     value: 'delivery',
@@ -42,7 +92,6 @@ export const SHIPPING_METHODS = [
 ]
 export const SHIPPING_MAP = Object.fromEntries(SHIPPING_METHODS.map(s => [s.value, s]))
 
-// 2 Hình thức thanh toán (tự thoả thuận trực tiếp giữa người mua & nhà hàng)
 export const PAYMENT_METHODS = [
   { value: 'cash',     icon: '💵', label: 'Tiền mặt' },
   { value: 'transfer', icon: '🏦', label: 'Chuyển khoản' },
@@ -64,7 +113,6 @@ export const VEGAN_TYPES = [
 
 export const MENU_CATS = ['Món chính', 'Cơm & Bún', 'Súp & Canh', 'Món phụ', 'Tráng miệng', 'Đồ uống', 'Khác']
 
-// Luồng trạng thái đơn hàng 2 chiều (Có bước Báo giá ship -> Khách xác nhận)
 export const ORDER_STATUS = {
   pending:   { label: '⏳ Chờ nhà hàng xác nhận / báo giá', cls: 'bg-amber-100 text-amber-800' },
   quoted:    { label: '💬 Đã báo phí ship — Chờ khách duyệt', cls: 'bg-fuchsia-100 text-fuchsia-800' },
@@ -76,12 +124,13 @@ export const ORDER_STATUS = {
 
 export const PLATFORM_DISCLAIMER = {
   title: '⚖️ Quy định hoạt động & Miễn trừ trách nhiệm',
-  short: 'Website KHÔNG thu phí giao dịch của người mua và người bán. Việc thanh toán & giao nhận do hai bên tự thoả thuận trực tiếp. Thành viên / Nhà hàng tự chịu trách nhiệm hoàn toàn về hoạt động kinh doanh, chất lượng và nguồn gốc sản phẩm của mình.',
+  short: 'Website KHÔNG thu phí người mua và người bán. Việc thanh toán & giao nhận do hai bên tự thoả thuận. Thành viên / Nhà hàng tự chịu trách nhiệm về việc kinh doanh của mình; Admin có quyền hạn chế hoặc khoá tài khoản nếu vi phạm quy định hay bị báo cáo gian lận, gian dối.',
   points: [
-    'Website đóng vai trò nền tảng kết nối miễn phí — KHÔNG thu hoa hồng, KHÔNG thu phí giao dịch của người mua và người bán, KHÔNG giữ tiền hộ.',
-    'Mọi thành viên được đăng tối đa 10 sản phẩm miễn phí. Khi có nhu cầu đăng trên 10 sản phẩm, nhà bán hàng đăng ký gói VIP để duy trì hạ tầng hệ thống.',
-    'Người mua và Nhà hàng tự thoả thuận phương thức thanh toán (Tiền mặt hoặc Chuyển khoản) và phí giao tận nơi (nhà hàng báo giá trước, khách đồng ý mới chuẩn bị và giao hàng).',
-    'Thành viên / Nhà hàng tự chịu trách nhiệm hoàn toàn trước pháp luật và khách hàng về tính chính xác của thông tin, chất lượng sản phẩm, vệ sinh an toàn thực phẩm, nguồn gốc thuần chay và nghĩa vụ kinh doanh của mình.',
+    'Website là nền tảng kết nối miễn phí — KHÔNG thu hoa hồng, KHÔNG thu phí giao dịch của người mua và người bán, KHÔNG giữ tiền hộ.',
+    'Người mua và Nhà hàng tự thoả thuận thanh toán (Tiền mặt / Chuyển khoản) và phí giao tận nơi (nhà hàng báo giá trước, khách đồng ý mới chuẩn bị và giao hàng).',
+    'Thành viên / Nhà hàng tự chịu trách nhiệm hoàn toàn trước pháp luật và khách hàng về chất lượng, vệ sinh an toàn thực phẩm, nguồn gốc thuần chay và hoạt động kinh doanh của mình.',
+    'Mục Ăn Chay Sống Khoẻ chỉ dành cho chia sẻ sức khoẻ, dinh dưỡng và lối sống chay — nghiêm cấm đăng quảng cáo bán hàng hoặc nội dung không liên quan.',
+    'Admin có toàn quyền ẩn/xoá nội dung, HẠN CHẾ hoặc KHOÁ TÀI KHOẢN khi phát hiện vi phạm quy định hoặc nhận báo cáo gian lận, gian dối trong bán hàng và đăng bài.',
   ],
 }
 
@@ -94,11 +143,10 @@ export const VIP_FB_DURATIONS = [
 export const VIP_FB_DURATION_LABEL = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.label]))
 export const VIP_FB_MONTHS = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.months]))
 
-
 export const DEFAULT_VIP_SELLER_CONFIG = {
   pricing: { '1thang': 99000, '3thang': 270000, '6thang': 500000, '1nam': 900000 },
-  payment: { bank: '', account: '', name: '', zaloAdmin: '' },
-  note:    'Gói VIP Member dành riêng cho Nhà hàng / Nhà bán hàng trên Website muốn đăng trên 10 sản phẩm (không liên quan VIP Group Facebook).',
+  payment: { bank: '', account: '', name: '', zaloAdmin: '', phoneAdmin: '' },
+  note:    'Gói VIP Member dành riêng cho Nhà hàng / Nhà bán hàng trên Website muốn đăng trên 10 sản phẩm.',
 }
 
 export const DEFAULT_VIP_FB_CONFIG = {
@@ -107,8 +155,8 @@ export const DEFAULT_VIP_FB_CONFIG = {
   pricing:   { '1thang': 50000, '3thang': 130000, '6thang': 230000, '1nam': 400000 },
   payment:   { bank: '', account: '', name: '', zaloAdmin: '' },
   messages: {
-    yellow: 'Xin chào {tenNick}! 🌿\nGói VIP của bạn sắp hết hạn vào ngày {ngayHetHan}.\nVui lòng gia hạn để tiếp tục sử dụng quyền lợi VIP nhé! 🙏',
-    red:    'Xin chào {tenNick}! 🌿\nGói VIP của bạn đã hết hạn từ {ngayHetHan}.\nNếu muốn gia hạn lại vui lòng nhắn Admin qua Zalo nhé! 🙏',
+    yellow: 'Xin chào {tenNick}! 🌿\nGói VIP Group Facebook của bạn sắp hết hạn vào ngày {ngayHetHan}.\nVui lòng gia hạn để tiếp tục được duyệt bài tự động nhé! 🙏',
+    red:    'Xin chào {tenNick}! 🌿\nGói VIP Group Facebook của bạn đã hết hạn từ {ngayHetHan}.\nNếu muốn gia hạn lại vui lòng nhắn Admin qua Zalo nhé! 🙏',
   },
 }
 
@@ -118,25 +166,25 @@ export const DEFAULT_GROUP_TIPS = [
     group: 'Mẹo đăng bài & Duyệt bài Group',
     title: 'Tránh từ khoá nhạy cảm để bài không bị Facebook ẩn',
     subtitle: 'Cách viết caption bán hàng chay an toàn, giữ tương tác tự nhiên cao',
-    contentHtml: '<ul><li>Không spam link rút gọn (bit.ly) trực tiếp trong bài viết — hãy đặt link sản phẩm ở bình luận đầu tiên.</li><li>Hạn chế viết hoa toàn bộ (ALL CAPS) và chỉ dùng tối đa 3 hashtag.</li><li>Ảnh thật món ăn/sản phẩm rõ nét, ít chữ trên ảnh (&lt;20% diện tích) sẽ được Facebook ưu tiên hiển thị.</li></ul>',
+    contentHtml: '<ul><li>Không spam link rút gọn (bit.ly) trực tiếp trong bài viết — hãy đặt link ở bình luận đầu tiên.</li><li>Hạn chế viết hoa toàn bộ (ALL CAPS) và chỉ dùng tối đa 3 hashtag.</li><li>Ảnh thật món ăn/sản phẩm rõ nét, ít chữ trên ảnh (&lt;20% diện tích).</li></ul>',
   },
   {
     id: 'tip-khung-gio-vang',
     group: 'Mẹo đăng bài & Duyệt bài Group',
     title: 'Khung giờ vàng đăng bài bán đồ chay trên Group',
     subtitle: 'Thời điểm khách hàng chốt đơn mạnh nhất trong ngày và tháng',
-    contentHtml: '<ul><li><strong>Sáng:</strong> 07:00 – 08:30 (đặt đồ ăn sáng).</li><li><strong>Trưa:</strong> 10:30 – 12:00 (đặt cơm trưa văn phòng).</li><li><strong>Tối:</strong> 19:30 – 21:30 (đặt đồ khô, gia vị, thực phẩm cấp đông).</li><li><strong>Đỉnh điểm tháng:</strong> Trước Rằm (13–15 âm lịch) và Mùng 1 (29–1 âm lịch) đơn hàng tăng gấp 3 lần.</li></ul>',
+    contentHtml: '<ul><li><strong>Sáng:</strong> 07:00 – 08:30 · <strong>Trưa:</strong> 10:30 – 12:00 · <strong>Tối:</strong> 19:30 – 21:30.</li><li><strong>Đỉnh điểm tháng:</strong> Trước Rằm (13–15 âm lịch) và Mùng 1 (29–1 âm lịch).</li></ul>',
   },
   {
     id: 'tip-mau-duyet-bai-qtv',
     group: 'Quản lý bài & Quy tắc Group',
     title: 'Checklist nhanh khi duyệt bài thành viên trên Group',
     subtitle: 'Giữ Group sạch sẽ, đúng sản phẩm chay, tránh bài rác',
-    contentHtml: '<ol><li>Kiểm tra đúng 100% sản phẩm/món chay (không lẫn mặn/hải sản).</li><li>Bài bán hàng cần có giá bán, khu vực và ảnh thực tế.</li><li>Thành viên VIP đã cài duyệt tự động sẽ lên bài ngay — kiểm tra định kỳ hạn VIP tại tab Thành viên.</li></ol>',
+    contentHtml: '<ol><li>Kiểm tra đúng 100% sản phẩm/món chay.</li><li>Bài bán hàng cần có giá bán, khu vực và ảnh thực tế.</li><li>Thành viên VIP duyệt tự động — kiểm tra định kỳ hạn VIP tại tab Thành viên.</li></ol>',
   },
 ]
 
-// ── Utility helpers ───────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 export function norm(str = '') {
   return String(str).toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -144,7 +192,7 @@ export function norm(str = '') {
 }
 
 export function slugify(str = '') {
-  return norm(str).replace(/\s+/g, '-').slice(0, 70) || 'shop'
+  return norm(str).replace(/\s+/g, '-').slice(0, 70) || 'item'
 }
 
 export function fmtVnd(n) {
@@ -154,8 +202,7 @@ export function fmtVnd(n) {
 }
 
 export function fmtMoney(n) {
-  const num = Number(n) || 0
-  return new Intl.NumberFormat('vi-VN').format(num) + 'đ'
+  return new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + 'đ'
 }
 
 export function fmtDate(ts) {
@@ -200,11 +247,8 @@ export function buildTel(phone) {
 
 export function buildMapsDir(shop) {
   if (!shop) return '#'
-  if (shop.lat && shop.lng) {
-    return `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`
-  }
-  const q = [shop.name, shop.address, shop.province && shop.province !== 'Chưa phân loại' ? shop.province : '']
-    .filter(Boolean).join(', ')
+  if (shop.lat && shop.lng) return `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`
+  const q = [shop.name, shop.address, shop.province && shop.province !== 'Chưa phân loại' ? shop.province : ''].filter(Boolean).join(', ')
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`
 }
 
@@ -247,11 +291,7 @@ const PROVINCE_DETECT_MAP = [
 
 export function detectProvince(address = '', city = '') {
   const hay = norm(`${city} ${address}`)
-  for (const p of PROVINCES) {
-    if (hay.includes(norm(p))) return p
-  }
-  for (const [prov, aliases] of PROVINCE_DETECT_MAP) {
-    if (aliases.some(a => hay.includes(a))) return prov
-  }
+  for (const p of PROVINCES) if (hay.includes(norm(p))) return p
+  for (const [prov, aliases] of PROVINCE_DETECT_MAP) if (aliases.some(a => hay.includes(a))) return prov
   return 'Chưa phân loại'
 }

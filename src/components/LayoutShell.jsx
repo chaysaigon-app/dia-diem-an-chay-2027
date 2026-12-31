@@ -6,21 +6,18 @@ import { useAuth } from '@/hooks/useAuth'
 import { PLATFORM_DISCLAIMER } from '@/lib/constants'
 
 const SUB_NAV = [
-  { href: '/san-pham',                   label: '🛍️ Sản Phẩm Chay' },
-  { href: '/san-pham?shipping=delivery', label: '🚚 Giao Tận Nơi' },
-  { href: '/san-pham?shipping=pickup',   label: '🏪 Nhận Tại Nhà Hàng (0đ)' },
-  { href: '/gian-hang',                  label: '🍽️ Nhà Hàng & Shop' },
-  { href: '/tin-tuc',                    label: '📰 Sức Khoẻ & Dinh Dưỡng' },
-  { href: '/quy-dinh',                   label: '⚖️ Quy Định 0đ Phí' },
+  { href: '/san-pham',  label: '🛍️ Sản Phẩm Chay' },
+  { href: '/gian-hang', label: '🏪 Nhà Hàng & Shop' },
+  { href: '/tin-tuc',   label: '🌿 Ăn Chay Sống Khoẻ' },
 ]
 
 const HOT_KEYWORDS = ['Chả lụa chay', 'Cơm chay', 'Nước tương', 'Đồ khô', 'Cấp đông', 'Sữa hạt']
 
 const BOTTOM_LINKS = [
-  { href: '/',          icon: '🛍️', label: 'Sàn Chay' },
+  { href: '/',          icon: '🛍️', label: 'Sản Phẩm' },
   { href: '/gian-hang', icon: '🏪', label: 'Nhà Hàng' },
-  { href: '/dang-bai',  icon: '➕', label: 'Bán 0đ', primary: true },
-  { href: '/don-hang',  icon: '📦', label: 'Đơn Mua' },
+  { href: '/dang-bai',  icon: '➕', label: 'Đăng 0đ', primary: true },
+  { href: '/tin-tuc',   icon: '🌿', label: 'Sống Khoẻ' },
   { href: '/dashboard', icon: '👤', label: 'Tôi' },
 ]
 
@@ -42,7 +39,7 @@ export default function LayoutShell({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f2f8] text-zinc-900">
       <header className="sticky top-0 z-40 shadow-md">
-        {/* Top Zero-Fee Promo Strip (visible on both mobile & desktop) */}
+        {/* Top Zero-Fee Strip */}
         <div className="bg-[#3b0764] text-purple-100 text-[11px] font-semibold">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-[32px] py-1 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
@@ -56,7 +53,7 @@ export default function LayoutShell({ children }) {
             <div className="hidden md:flex items-center gap-3 flex-shrink-0">
               <Link href="/dashboard" className="hover:text-yellow-300">Kênh Nhà Hàng</Link>
               <span className="opacity-30">|</span>
-              <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua &amp; Báo Giá Ship</Link>
+              <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua Của Tôi</Link>
               {isAdmin && (
                 <>
                   <span className="opacity-30">|</span>
@@ -67,7 +64,7 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
-        {/* Main Purple-Fuchsia Marketplace Bar */}
+        {/* Main Purple-Fuchsia Bar */}
         <div className="bg-mall-gradient text-white">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
@@ -128,7 +125,7 @@ export default function LayoutShell({ children }) {
                         <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🏪 Kênh Nhà Hàng &amp; Báo Giá Ship</Link>
                         <Link href="/don-hang" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">📦 Đơn mua &amp; Xác nhận ship</Link>
                         <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">➕ Đăng bán miễn phí</Link>
-                        <Link href="/quy-dinh" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">⚖️ Quy định &amp; Miễn trừ</Link>
+                        <Link href="/dang-bai?tab=article" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🌿 Viết bài Ăn Chay Sống Khoẻ</Link>
                         {isAdmin && (
                           <>
                             <div className="my-1 border-t border-purple-100" />
@@ -151,15 +148,14 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
-        {/* Sub-nav */}
+        {/* Clean 3-Tab Sub-Navigation */}
         <div className="bg-white border-b border-purple-100">
-          <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {SUB_NAV.map(item => {
-              const baseHref = item.href.split('?')[0]
-              const active = pathname === baseHref && !item.href.includes('?')
+              const active = pathname === item.href || pathname?.startsWith(item.href + '/')
               return (
                 <Link key={item.href} href={item.href}
-                  className={`flex-shrink-0 px-3.5 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                  className={`flex-shrink-0 px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 transition-colors ${
                     active ? 'border-purple-600 text-purple-700 bg-purple-50/40' : 'border-transparent text-zinc-600 hover:text-purple-700'
                   }`}>
                   {item.label}
@@ -172,7 +168,7 @@ export default function LayoutShell({ children }) {
 
       <main className="flex-1 pb-20 md:pb-10">{children}</main>
 
-      {/* Footer + Prominent Zero-Fee & Disclaimer Box */}
+      {/* Footer — Quy định & Miễn trừ đặt gọn tại đây */}
       <footer className="bg-white border-t-4 border-purple-600 mt-8 pb-20 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
           <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-xs text-purple-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -181,7 +177,7 @@ export default function LayoutShell({ children }) {
               <p className="leading-relaxed text-zinc-700">{PLATFORM_DISCLAIMER.short}</p>
             </div>
             <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-purple-700 text-white font-extrabold text-xs text-center">
-              Xem quy định →
+              ⚖️ Xem Quy Định &amp; Miễn Trừ →
             </Link>
           </div>
 
@@ -193,16 +189,16 @@ export default function LayoutShell({ children }) {
               </p>
             </div>
             <div className="space-y-1.5">
-              <p className="font-extrabold text-zinc-900 uppercase">Mua sắm 0đ phí</p>
-              <Link href="/san-pham" className="block hover:text-purple-700">Sản phẩm chay</Link>
-              <Link href="/gian-hang" className="block hover:text-purple-700">Nhà hàng &amp; Shop chay</Link>
-              <Link href="/tin-tuc" className="block hover:text-purple-700">Sức khoẻ &amp; Dinh dưỡng</Link>
+              <p className="font-extrabold text-zinc-900 uppercase">Danh mục chính</p>
+              <Link href="/san-pham" className="block hover:text-purple-700">🛍️ Sản phẩm chay</Link>
+              <Link href="/gian-hang" className="block hover:text-purple-700">🏪 Nhà hàng &amp; Shop chay</Link>
+              <Link href="/tin-tuc" className="block hover:text-purple-700">🌿 Ăn Chay Sống Khoẻ</Link>
             </div>
             <div className="space-y-1.5">
-              <p className="font-extrabold text-zinc-900 uppercase">Dành cho Nhà hàng</p>
-              <Link href="/dang-bai" className="block hover:text-purple-700">Mở gian hàng &amp; Đăng bán miễn phí</Link>
-              <Link href="/dashboard" className="block hover:text-purple-700">Kênh Nhà Hàng / Báo giá ship</Link>
-              <Link href="/quy-dinh" className="block hover:text-purple-700">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
+              <p className="font-extrabold text-zinc-900 uppercase">Quy định &amp; Kênh bán</p>
+              <Link href="/quy-dinh" className="block hover:text-purple-700 font-bold text-purple-800">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
+              <Link href="/dang-bai" className="block hover:text-purple-700">➕ Mở gian hàng &amp; Đăng bán 0đ</Link>
+              <Link href="/dashboard" className="block hover:text-purple-700">🏪 Kênh Nhà Hàng / Báo giá ship</Link>
             </div>
           </div>
         </div>
@@ -211,7 +207,7 @@ export default function LayoutShell({ children }) {
       {/* Mobile Bottom Nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-purple-100 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(109,40,217,0.10)]">
         {BOTTOM_LINKS.map(item => {
-          const dest = (item.href === '/dashboard' || item.href === '/don-hang') && !user ? '/dang-nhap' : item.href
+          const dest = item.href === '/dashboard' && !user ? '/dang-nhap' : item.href
           const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href)
           return (
             <Link key={item.href} href={dest}

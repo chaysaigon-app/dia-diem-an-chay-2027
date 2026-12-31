@@ -5,7 +5,7 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 import {
-  norm, slugify, detectProvince, FREE_PRODUCT_LIMIT,
+  norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT,
   DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
@@ -29,6 +29,7 @@ export async function ensureUserProfile(user, extra = {}) {
       zalo: extra.zalo || '',
       role: 'user',
       banned: false,
+      restricted: false,
       isVip: false,
       vipExpiry: null,
       shopId: null,
@@ -60,7 +61,7 @@ export async function adminUpdateUser(uid, data) {
   await updateDoc(doc(db, 'users', uid), { ...data, updatedAt: serverTimestamp() })
 }
 
-// ── SHOPS (UNIFIED: NHÀ BÁN HÀNG = NHÀ HÀNG / QUÁN CHAY) ──────────────────────
+// ── SHOPS (NHÀ HÀNG & SHOP CHAY — TỰ ĐỘNG HIỂN THỊ TẠI /gian-hang) ───────────
 export async function getShopByIdOrSlug(idOrSlug) {
   if (!idOrSlug) return null
   const byId = await getDoc(doc(db, 'shops', idOrSlug))
@@ -85,20 +86,25 @@ export async function isShopSlugFree(slug, currentShopId = null) {
   return snap.empty || snap.docs[0].id === currentShopId
 }
 
-export async function listShops({ province = '', type = '', search = '', status = 'active', pageSize = 20, after = null } = {}) {
+export async function listShops({ region = '', province = '', type = '', search = '', status = 'active', pageSize = 24, after = null } = {}) {
   const conds = []
   if (status && status !== 'all') conds.push(where('status', '==', status))
   if (province) conds.push(where('province', '==', province))
   else if (type) conds.push(where('type', '==', type))
   conds.push(orderBy('qualityScore', 'desc'))
 
-  const fetchLimit = (search || (province && type)) ? 120 : pageSize
+  const needsClient = Boolean(search || region || (province && type))
+  const fetchLimit = needsClient ? 150 : pageSize
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
   const snap = await getDocs(query(collection(db, 'shops'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
 
+  if (region && !province) {
+    const reg = REGIONS.find(r => r.value === region)
+    if (reg) items = items.filter(s => reg.provinces.includes(s.province))
+  }
   if (province && type) items = items.filter(s => s.type === type)
   if (search) {
     const kw = norm(search)
@@ -118,6 +124,7 @@ export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
   if (!free) slug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`
 
   const province = form.province || detectProvince(form.address)
+  const region   = getRegionByProvince(province)
   const sampleMenu = Array.isArray(form.sampleMenu)
     ? form.sampleMenu.filter(m => m.name?.trim()).map(m => ({
         name: m.name.trim(),
@@ -133,7 +140,7 @@ export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
   const spaceImages = (form.spaceImages || []).filter(u => typeof u === 'string' && u.startsWith('http'))
   const qualityScore =
     (logo ? 30 : 0) + (form.phone ? 20 : 0) + (form.address ? 15 : 0) +
-    (sampleMenu.length || menuPhotos.length ? 20 : 0) + (form.hours ? 10 : 0)
+    (sampleMenu.length || menuPhotos.length ? 20 : 0) + (form.hours ? 10 : 0) + 5
 
   const payload = {
     name: String(form.name || '').trim(),
@@ -143,6 +150,7 @@ export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
     priceRange: parseInt(form.priceRange) || 2,
     address: String(form.address || '').trim(),
     province,
+    region,
     phone: String(form.phone || '').trim(),
     zalo: String(form.zalo || form.phone || '').trim(),
     facebook: String(form.facebook || '').trim(),
@@ -180,24 +188,14 @@ export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
       await updateDoc(ref, payload)
     } else {
       await setDoc(ref, {
-        ...payload,
-        ownerId: ownerId || null,
-        avgRating: 0,
-        reviewCount: 0,
-        verified: isAdmin ? Boolean(form.verified) : false,
-        status: 'active',
-        createdAt: serverTimestamp(),
+        ...payload, ownerId: ownerId || null, avgRating: 0, reviewCount: 0,
+        verified: isAdmin ? Boolean(form.verified) : false, status: 'active', createdAt: serverTimestamp(),
       })
     }
   } else {
     const ref = await addDoc(collection(db, 'shops'), {
-      ...payload,
-      ownerId: ownerId || null,
-      avgRating: 0,
-      reviewCount: 0,
-      verified: isAdmin ? Boolean(form.verified) : false,
-      status: 'active',
-      createdAt: serverTimestamp(),
+      ...payload, ownerId: ownerId || null, avgRating: 0, reviewCount: 0,
+      verified: isAdmin ? Boolean(form.verified) : false, status: 'active', createdAt: serverTimestamp(),
     })
     finalId = ref.id
   }
@@ -218,10 +216,8 @@ export async function deleteShop(shopId) {
 
 export async function submitClaimRequest({ shopId, shopName, userId, ownerName, ownerPhone, proofImage }) {
   const ref = await addDoc(collection(db, 'claim_requests'), {
-    shopId, shopName, userId, ownerName, ownerPhone,
-    proofImage: proofImage || '',
-    status: 'pending',
-    createdAt: serverTimestamp(),
+    shopId, shopName, userId, ownerName, ownerPhone, proofImage: proofImage || '',
+    status: 'pending', createdAt: serverTimestamp(),
   })
   return ref.id
 }
@@ -232,33 +228,27 @@ export async function listClaimRequests() {
 }
 
 export async function resolveClaimRequest(claim, approved) {
-  await updateDoc(doc(db, 'claim_requests', claim.id), {
-    status: approved ? 'approved' : 'rejected',
-    updatedAt: serverTimestamp(),
-  })
+  await updateDoc(doc(db, 'claim_requests', claim.id), { status: approved ? 'approved' : 'rejected', updatedAt: serverTimestamp() })
   if (approved && claim.shopId && claim.userId) {
-    await updateDoc(doc(db, 'shops', claim.shopId), {
-      ownerId: claim.userId,
-      verified: true,
-      updatedAt: serverTimestamp(),
-    })
+    await updateDoc(doc(db, 'shops', claim.shopId), { ownerId: claim.userId, verified: true, updatedAt: serverTimestamp() })
     const shopSnap = await getDoc(doc(db, 'shops', claim.shopId))
-    await updateDoc(doc(db, 'users', claim.userId), {
-      shopId: claim.shopId,
-      shopSlug: shopSnap.data()?.slug || null,
-      updatedAt: serverTimestamp(),
-    }).catch(() => {})
+    await updateDoc(doc(db, 'users', claim.userId), { shopId: claim.shopId, shopSlug: shopSnap.data()?.slug || null, updatedAt: serverTimestamp() }).catch(() => {})
   }
 }
 
-// ── PRODUCTS (FREE LIMIT = 10; >10 REQUIRES VIP) ──────────────────────────────
+// ── PRODUCTS (SHOPEE-STYLE ORDERING & FILTERING) ──────────────────────────────
 export async function countSellerProducts(sellerId) {
   if (!sellerId) return 0
   const snap = await getCountFromServer(query(collection(db, 'products'), where('sellerId', '==', sellerId)))
   return snap.data().count
 }
 
-export async function listProducts({ category = '', province = '', shipping = '', search = '', sellerId = '', shopId = '', status = 'active', pageSize = 20, after = null } = {}) {
+export async function listProducts({
+  category = '', province = '', region = '', search = '',
+  minPrice = '', maxPrice = '', minRating = 0,
+  sort = 'popular', // popular | newest | bestselling | rating | price_asc | price_desc
+  sellerId = '', shopId = '', status = 'active', pageSize = 20, after = null,
+} = {}) {
   const conds = []
   if (shopId) {
     conds.push(where('shopId', '==', shopId))
@@ -270,26 +260,50 @@ export async function listProducts({ category = '', province = '', shipping = ''
     conds.push(orderBy('createdAt', 'desc'))
   } else {
     if (status && status !== 'all') conds.push(where('status', '==', status))
-    if (shipping) conds.push(where('shippingMethods', 'array-contains', shipping))
-    else if (category) conds.push(where('category', '==', category))
+    if (category) conds.push(where('category', '==', category))
     else if (province) conds.push(where('province', '==', province))
-    if (!shipping && !category && !province && status === 'active') conds.push(orderBy('featured', 'desc'))
+    if (!category && !province && status === 'active') conds.push(orderBy('featured', 'desc'))
     conds.push(orderBy('createdAt', 'desc'))
   }
 
-  const needsClientFilter = Boolean(search || (shipping && (category || province)) || (category && province))
-  const fetchLimit = needsClientFilter ? Math.max(pageSize * 4, 80) : pageSize
+  const needsClient = Boolean(
+    search || region || (category && province) || minPrice || maxPrice || minRating > 0 || sort !== 'popular'
+  )
+  const fetchLimit = needsClient ? Math.max(pageSize * 5, 100) : pageSize
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
   const snap = await getDocs(query(collection(db, 'products'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
 
-  if (shipping && category) items = items.filter(p => p.category === category)
-  if ((shipping || category) && province) items = items.filter(p => p.province === province)
+  if (region && !province) {
+    const reg = REGIONS.find(r => r.value === region)
+    if (reg) items = items.filter(p => reg.provinces.includes(p.province))
+  }
+  if (category && province) items = items.filter(p => p.province === province)
+  if (minPrice !== '' && Number(minPrice) > 0) items = items.filter(p => (Number(p.price) || 0) >= Number(minPrice))
+  if (maxPrice !== '' && Number(maxPrice) > 0) items = items.filter(p => (Number(p.price) || 0) > 0 && (Number(p.price) || 0) <= Number(maxPrice))
+  if (minRating > 0) items = items.filter(p => (Number(p.rating) || 0) >= Number(minRating))
   if (search) {
     const kw = norm(search)
-    items = items.filter(p => (p.searchText || norm(`${p.name} ${p.shopName}`)).includes(kw))
+    items = items.filter(p => (p.searchText || norm(`${p.name} ${p.shopName} ${p.province}`)).includes(kw))
+  }
+
+  // Shopee-style deterministic ordering
+  const tsOf = x => x.createdAt?.seconds || 0
+  if (sort === 'newest') {
+    items.sort((a, b) => tsOf(b) - tsOf(a))
+  } else if (sort === 'bestselling') {
+    items.sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0) || (b.reviewCount || 0) - (a.reviewCount || 0))
+  } else if (sort === 'rating') {
+    items.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviewCount || 0) - (a.reviewCount || 0))
+  } else if (sort === 'price_asc') {
+    items.sort((a, b) => (a.price || 999999999) - (b.price || 999999999))
+  } else if (sort === 'price_desc') {
+    items.sort((a, b) => (b.price || 0) - (a.price || 0))
+  } else {
+    // popular: featured first -> rating/sold -> newest
+    items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0) || tsOf(b) - tsOf(a))
   }
 
   return {
@@ -308,27 +322,35 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
   if (!isVip && sellerId && sellerId !== 'admin') {
     const currentCount = await countSellerProducts(sellerId)
     if (currentCount >= FREE_PRODUCT_LIMIT) {
-      throw new Error(`Tài khoản thường chỉ được đăng tối đa ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí. Vui lòng đăng ký VIP để đăng không giới hạn.`)
+      throw new Error(`Tài khoản thường chỉ được đăng tối đa ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí.`)
     }
+  }
+
+  // Tự động tạo hồ sơ Nhà hàng/Shop nếu người bán chưa tạo -> tự động xuất hiện tại tab Nhà Hàng & Shop!
+  let activeShop = shop
+  if (!activeShop && sellerId && sellerId !== 'admin') {
+    activeShop = await saveShopProfile(sellerId, sellerId, {
+      name: form.shopName || 'Nhà hàng chay',
+      type: 'restaurant',
+      province: form.province || 'Chưa phân loại',
+      phone: form.shopPhone || '',
+      logo: form.images?.[0] || '',
+    }).catch(() => null)
   }
 
   const price = form.priceNegotiable ? 0 : (parseInt(String(form.price || 0).replace(/\D/g, '')) || 0)
   const originalPrice = parseInt(String(form.originalPrice || 0).replace(/\D/g, '')) || 0
-  const rawMethods = Array.isArray(form.shippingMethods) && form.shippingMethods.length
-    ? form.shippingMethods
-    : ['pickup', 'delivery']
-  const methods = [...new Set(rawMethods.map(m => (m === 'express' || m === 'standard') ? 'delivery' : m))]
   const tags = Array.isArray(form.tags)
     ? form.tags
     : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
 
-  const shopName = shop?.name || form.shopName || 'Nhà hàng chay'
+  const shopName = activeShop?.name || form.shopName || 'Nhà hàng chay'
   const ref = await addDoc(collection(db, 'products'), {
     sellerId,
-    shopId: shop?.id || sellerId,
+    shopId: activeShop?.id || sellerId,
     shopName,
-    shopSlug: shop?.slug || null,
-    shopPhone: shop?.phone || form.shopPhone || '',
+    shopSlug: activeShop?.slug || null,
+    shopPhone: activeShop?.phone || form.shopPhone || '',
     name: String(form.name || '').trim(),
     description: String(form.description || '').trim(),
     images: (form.images || []).filter(u => typeof u === 'string' && u.startsWith('http')),
@@ -337,8 +359,8 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     price,
     originalPrice: originalPrice > price ? originalPrice : 0,
     priceNegotiable: price === 0,
-    shippingMethods: methods, // ['pickup', 'delivery']
-    province: form.province || shop?.province || 'Chưa phân loại',
+    shippingMethods: ['pickup', 'delivery'],
+    province: form.province || activeShop?.province || 'Chưa phân loại',
     isVegan: form.isVegan !== false,
     tags,
     rating: 0,
@@ -346,7 +368,7 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     soldCount: 0,
     featured: false,
     status: autoActive ? 'active' : 'pending',
-    searchText: norm(`${form.name} ${shopName} ${tags.join(' ')}`),
+    searchText: norm(`${form.name} ${shopName} ${form.province || ''} ${tags.join(' ')}`),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
@@ -355,9 +377,7 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
 
 export async function updateProduct(id, data) {
   const upd = { ...data, updatedAt: serverTimestamp() }
-  if (data.name !== undefined) {
-    upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
-  }
+  if (data.name !== undefined) upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
   await updateDoc(doc(db, 'products', id), upd)
 }
 
@@ -365,7 +385,7 @@ export async function deleteProduct(id) {
   await deleteDoc(doc(db, 'products', id))
 }
 
-// ── ORDERS (2-WAY QUOTE WORKFLOW: PICKUP FREE | DELIVERY QUOTE -> CONFIRM) ────
+// ── ORDERS (2-WAY SHIPPING QUOTE WORKFLOW) ────────────────────────────────────
 function makeOrderCode() {
   const d = new Date()
   const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
@@ -375,53 +395,33 @@ function makeOrderCode() {
 export async function createOrder({
   buyerId, buyerName, buyerPhone, buyerAddress, buyerNote = '',
   sellerId, shopId, shopName, shopPhone,
-  items, shippingMethod = 'delivery', // 'pickup' | 'delivery'
-  paymentMethod = 'cash',             // 'cash' | 'transfer'
-  bankInfo = null,
+  items, shippingMethod = 'delivery', paymentMethod = 'cash', bankInfo = null,
 }) {
   const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0)
   const orderCode = makeOrderCode()
-
   const ref = await addDoc(collection(db, 'orders'), {
     orderCode,
     buyerId, buyerName, buyerPhone, buyerAddress, buyerNote,
     sellerId, shopId: shopId || sellerId, shopName, shopPhone: shopPhone || '',
-    items,
-    subtotal,
-    shippingMethod, // pickup (miễn phí) | delivery (nhà hàng báo giá)
-    shippingFee: 0,
-    shippingQuoteNote: '',
-    totalVnd: subtotal,
-    paymentMethod,  // cash | transfer (các bên tự thoả thuận)
-    bankInfo: paymentMethod === 'transfer' ? bankInfo : null,
-    status: 'pending',
-    cancelReason: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    items, subtotal, shippingMethod, shippingFee: 0, shippingQuoteNote: '',
+    totalVnd: subtotal, paymentMethod, bankInfo: paymentMethod === 'transfer' ? bankInfo : null,
+    status: 'pending', cancelReason: '',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
   return { orderId: ref.id, orderCode }
 }
 
-// Bước 2 (Giao tận nơi): Nhà hàng nhập phí giao hàng & gửi báo giá cho khách xác nhận
 export async function sendShippingQuote(orderId, subtotal, shippingFee, quoteNote = '') {
   const fee = Math.max(0, parseInt(String(shippingFee || 0).replace(/\D/g, '')) || 0)
   await updateDoc(doc(db, 'orders', orderId), {
-    shippingFee: fee,
-    shippingQuoteNote: String(quoteNote || '').trim(),
-    totalVnd: (Number(subtotal) || 0) + fee,
-    status: 'quoted',
-    quotedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    shippingFee: fee, shippingQuoteNote: String(quoteNote || '').trim(),
+    totalVnd: (Number(subtotal) || 0) + fee, status: 'quoted',
+    quotedAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
 }
 
-// Bước 3 (Giao tận nơi): Khách xác nhận đồng ý phí ship -> Nhà hàng chuẩn bị hàng
 export async function buyerConfirmShippingQuote(orderId) {
-  await updateDoc(doc(db, 'orders', orderId), {
-    status: 'preparing',
-    buyerConfirmedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  })
+  await updateDoc(doc(db, 'orders', orderId), { status: 'preparing', buyerConfirmedAt: serverTimestamp(), updatedAt: serverTimestamp() })
 }
 
 export async function listOrdersByBuyer(buyerId) {
@@ -447,9 +447,7 @@ export async function updateOrderStatus(orderId, status, cancelReason = '') {
   await updateDoc(doc(db, 'orders', orderId), upd)
 }
 
-export async function deleteOrder(orderId) {
-  await deleteDoc(doc(db, 'orders', orderId))
-}
+export async function deleteOrder(orderId) { await deleteDoc(doc(db, 'orders', orderId)) }
 
 // ── COMMENTS / REVIEWS ────────────────────────────────────────────────────────
 export async function listComments(targetType, targetId, limitN = 50) {
@@ -502,14 +500,16 @@ async function recalcTargetStats(targetType, targetId) {
   }
 }
 
-// ── ARTICLES ──────────────────────────────────────────────────────────────────
-export async function listArticles({ status = 'published', pageSize = 20 } = {}) {
+// ── ARTICLES (ĂN CHAY SỐNG KHOẺ — NHÀ HÀNG & THÀNH VIÊN CÓ THỂ ĐĂNG) ─────────
+export async function listArticles({ topic = '', status = 'published', pageSize = 30 } = {}) {
   const conds = []
   if (status && status !== 'all') conds.push(where('status', '==', status))
   conds.push(orderBy('createdAt', 'desc'))
   conds.push(limit(pageSize))
   const snap = await getDocs(query(collection(db, 'articles'), ...conds))
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  if (topic) items = items.filter(a => (a.topic || a.category) === topic)
+  return items
 }
 
 export async function getArticleBySlugOrId(slugOrId) {
@@ -520,92 +520,98 @@ export async function getArticleBySlugOrId(slugOrId) {
   return null
 }
 
+// Chuyển text thường thành đoạn HTML sạch (chống chèn script khi thành viên đăng)
+function plainTextToSafeHtml(raw = '') {
+  const escaped = String(raw)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return escaped
+    .split(/\n\s*\n/)
+    .map(p => `<p>${p.trim().replace(/\n/g, '<br/>')}</p>`)
+    .filter(p => p !== '<p></p>')
+    .join('')
+}
+
+export async function createMemberArticle(authorId, authorName, shop, form) {
+  const bw = await getBadwords()
+  const fullText = `${form.title || ''} ${form.summary || ''} ${form.content || ''}`.toLowerCase()
+  if (bw.enabled && bw.words?.length) {
+    const hit = bw.words.find(w => w && fullText.includes(w.toLowerCase()))
+    if (hit) throw new Error(`Bài viết chứa từ không phù hợp: "${hit}"`)
+  }
+  const slug = slugify(form.title) + '-' + Date.now().toString(36).slice(-4)
+  const tags = String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+
+  await setDoc(doc(db, 'articles', slug), {
+    title: String(form.title || '').trim(),
+    slug,
+    topic: form.topic || 'dinh-duong',
+    summary: String(form.summary || '').trim(),
+    contentHtml: plainTextToSafeHtml(form.content || ''),
+    coverImage: form.coverImage || '',
+    tags,
+    authorId,
+    authorName: shop?.name || authorName || 'Thành viên',
+    shopId: shop?.id || null,
+    shopSlug: shop?.slug || null,
+    status: 'published',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+  return slug
+}
+
 export async function saveArticle(id, form) {
   const slug = id || slugify(form.title) + '-' + Date.now().toString(36).slice(-4)
   const tags = Array.isArray(form.tags) ? form.tags : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
   await setDoc(doc(db, 'articles', slug), {
-    title: String(form.title || '').trim(), slug,
-    summary: String(form.summary || '').trim(), contentHtml: form.contentHtml || '',
-    category: 'suc-khoe-dinh-duong', coverImage: form.coverImage || '', tags,
-    authorName: form.authorName || 'Ban biên tập', status: form.status || 'published',
-    createdAt: form.createdAt || serverTimestamp(), updatedAt: serverTimestamp(),
+    title: String(form.title || '').trim(),
+    slug,
+    topic: form.topic || 'dinh-duong',
+    summary: String(form.summary || '').trim(),
+    contentHtml: form.contentHtml || '',
+    coverImage: form.coverImage || '',
+    tags,
+    authorId: form.authorId || 'admin',
+    authorName: form.authorName || 'Ban biên tập',
+    status: form.status || 'published',
+    createdAt: form.createdAt || serverTimestamp(),
+    updatedAt: serverTimestamp(),
   }, { merge: true })
   return slug
 }
 
-export async function deleteArticle(id) {
-  await deleteDoc(doc(db, 'articles', id))
+export async function updateArticleStatus(id, status) {
+  await updateDoc(doc(db, 'articles', id), { status, updatedAt: serverTimestamp() })
+}
+
+export async function deleteArticle(id) { await deleteDoc(doc(db, 'articles', id)) }
+
+// ── REPORTS (BÁO CÁO VI PHẠM / GIAN LẬN / QUẢNG CÁO TRÁ HÌNH) ────────────────
+export async function createReport({ targetType, targetId, targetTitle, targetOwnerId, reporterId, reporterName, reason, detail = '' }) {
+  await addDoc(collection(db, 'reports'), {
+    targetType, // 'article' | 'product' | 'shop'
+    targetId,
+    targetTitle: String(targetTitle || '').trim(),
+    targetOwnerId: targetOwnerId || null,
+    reporterId,
+    reporterName: reporterName || 'Thành viên',
+    reason,
+    detail: String(detail || '').trim(),
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  })
+}
+
+export async function listReportsAdmin(limitN = 100) {
+  const snap = await getDocs(query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(limitN)))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+export async function resolveReportAdmin(reportId, status = 'resolved') {
+  await updateDoc(doc(db, 'reports', reportId), { status, updatedAt: serverTimestamp() })
 }
 
 // ── CONFIG & VIP ──────────────────────────────────────────────────────────────
-export async function getVipFbConfig() {
-  try {
-    const snap = await getDoc(doc(db, 'config', 'vip_facebook'))
-    if (!snap.exists()) return DEFAULT_VIP_FB_CONFIG
-    const d = snap.data()
-    return {
-      ...DEFAULT_VIP_FB_CONFIG, ...d,
-      pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing, ...(d.pricing || {}) },
-      payment: { ...DEFAULT_VIP_FB_CONFIG.payment, ...(d.payment || {}) },
-      messages: { ...DEFAULT_VIP_FB_CONFIG.messages, ...(d.messages || {}) },
-    }
-  } catch { return DEFAULT_VIP_FB_CONFIG }
-}
-
-export async function saveVipFbConfig(data) {
-  await setDoc(doc(db, 'config', 'vip_facebook'), { ...data, updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function getGroupTips() {
-  try {
-    const snap = await getDoc(doc(db, 'config', 'group_tips'))
-    if (!snap.exists() || !snap.data().tips?.length) return DEFAULT_GROUP_TIPS
-    return snap.data().tips
-  } catch { return DEFAULT_GROUP_TIPS }
-}
-
-export async function saveGroupTips(tips) {
-  await setDoc(doc(db, 'config', 'group_tips'), { tips, updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function getBadwords() {
-  try {
-    const snap = await getDoc(doc(db, 'config', 'badwords'))
-    return snap.exists() ? snap.data() : { words: [], enabled: true }
-  } catch { return { words: [], enabled: true } }
-}
-
-export async function saveBadwords(words, enabled = true) {
-  await setDoc(doc(db, 'config', 'badwords'), { words, enabled, updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function submitVipFbRequest(data) {
-  const ref = await addDoc(collection(db, 'vip_fb_requests'), {
-    hoTen: String(data.hoTen || '').trim(),
-    zalo: String(data.zalo || '').trim(),
-    sdt: String(data.sdt || data.zalo || '').trim(),
-    linkFacebook: String(data.linkFacebook || '').trim(),
-    email: String(data.email || '').trim(),
-    ghiChu: String(data.ghiChu || '').trim(),
-    duration: data.duration || '1thang',
-    price: Number(data.price) || 0,
-    billUrl: data.billUrl || '',
-    status: 'pending',
-    adminReply: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  })
-  return ref.id
-}
-
-export async function getVipFbRequest(id) {
-  const snap = await getDoc(doc(db, 'vip_fb_requests', id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
-}
-
-
-// ── VIP MEMBER WEBSITE (>10 SẢN PHẨM) — TÁCH BIỆT HOÀN TOÀN VIP FACEBOOK ─────
-
 export async function getAdminContact() {
   try {
     const [sellerSnap, fbSnap] = await Promise.all([
@@ -619,9 +625,7 @@ export async function getAdminContact() {
       phoneAdmin: sPay.phoneAdmin || (sPay.zaloAdmin || fPay.zaloAdmin || '').replace(/\D/g, '') || '',
       note:       sellerSnap?.exists() ? (sellerSnap.data().note || '') : '',
     }
-  } catch {
-    return { zaloAdmin: '', phoneAdmin: '', note: '' }
-  }
+  } catch { return { zaloAdmin: '', phoneAdmin: '', note: '' } }
 }
 
 export async function getVipSellerConfig() {
@@ -643,19 +647,11 @@ export async function saveVipSellerConfig(data) {
 
 export async function submitVipSellerRequest(data) {
   const ref = await addDoc(collection(db, 'vip_seller_requests'), {
-    userId: data.userId,
-    userName: String(data.userName || '').trim(),
-    userEmail: String(data.userEmail || '').trim(),
-    shopName: String(data.shopName || '').trim(),
-    phone: String(data.phone || '').trim(),
-    duration: data.duration || '1thang',
-    price: Number(data.price) || 0,
-    billUrl: data.billUrl || '',
-    note: String(data.note || '').trim(),
-    status: 'pending',
-    adminReply: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    userId: data.userId, userName: String(data.userName || '').trim(), userEmail: String(data.userEmail || '').trim(),
+    shopName: String(data.shopName || '').trim(), phone: String(data.phone || '').trim(),
+    duration: data.duration || '1thang', price: Number(data.price) || 0,
+    billUrl: data.billUrl || '', note: String(data.note || '').trim(),
+    status: 'pending', adminReply: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
   return ref.id
 }
@@ -672,24 +668,61 @@ export async function listAllVipSellerRequests() {
 }
 
 export async function resolveVipSellerRequest(req, approved, expiryDate = null, reply = '') {
-  await updateDoc(doc(db, 'vip_seller_requests', req.id), {
-    status: approved ? 'approved' : 'rejected',
-    adminReply: reply,
-    updatedAt: serverTimestamp(),
-  })
+  await updateDoc(doc(db, 'vip_seller_requests', req.id), { status: approved ? 'approved' : 'rejected', adminReply: reply, updatedAt: serverTimestamp() })
   if (approved && req.userId) {
     const { Timestamp } = await import('firebase/firestore')
-    await updateDoc(doc(db, 'users', req.userId), {
-      isVip: true,
-      vipExpiry: expiryDate ? Timestamp.fromDate(new Date(expiryDate)) : null,
-      updatedAt: serverTimestamp(),
-    })
+    await updateDoc(doc(db, 'users', req.userId), { isVip: true, vipExpiry: expiryDate ? Timestamp.fromDate(new Date(expiryDate)) : null, updatedAt: serverTimestamp() })
   }
 }
 
-// ── ADMIN OVERVIEW COUNTS ─────────────────────────────────────────────────────
+export async function getVipFbConfig() {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'vip_facebook'))
+    if (!snap.exists()) return DEFAULT_VIP_FB_CONFIG
+    const d = snap.data()
+    return {
+      ...DEFAULT_VIP_FB_CONFIG, ...d,
+      pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing, ...(d.pricing || {}) },
+      payment: { ...DEFAULT_VIP_FB_CONFIG.payment, ...(d.payment || {}) },
+      messages: { ...DEFAULT_VIP_FB_CONFIG.messages, ...(d.messages || {}) },
+    }
+  } catch { return DEFAULT_VIP_FB_CONFIG }
+}
+
+export async function saveVipFbConfig(data) { await setDoc(doc(db, 'config', 'vip_facebook'), { ...data, updatedAt: serverTimestamp() }, { merge: true }) }
+export async function getGroupTips() {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'group_tips'))
+    if (!snap.exists() || !snap.data().tips?.length) return DEFAULT_GROUP_TIPS
+    return snap.data().tips
+  } catch { return DEFAULT_GROUP_TIPS }
+}
+export async function saveGroupTips(tips) { await setDoc(doc(db, 'config', 'group_tips'), { tips, updatedAt: serverTimestamp() }, { merge: true }) }
+export async function getBadwords() {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'badwords'))
+    return snap.exists() ? snap.data() : { words: [], enabled: true }
+  } catch { return { words: [], enabled: true } }
+}
+export async function saveBadwords(words, enabled = true) { await setDoc(doc(db, 'config', 'badwords'), { words, enabled, updatedAt: serverTimestamp() }, { merge: true }) }
+
+export async function submitVipFbRequest(data) {
+  const ref = await addDoc(collection(db, 'vip_fb_requests'), {
+    hoTen: String(data.hoTen || '').trim(), zalo: String(data.zalo || '').trim(), sdt: String(data.sdt || data.zalo || '').trim(),
+    linkFacebook: String(data.linkFacebook || '').trim(), email: String(data.email || '').trim(), ghiChu: String(data.ghiChu || '').trim(),
+    duration: data.duration || '1thang', price: Number(data.price) || 0, billUrl: data.billUrl || '',
+    status: 'pending', adminReply: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  })
+  return ref.id
+}
+export async function getVipFbRequest(id) {
+  const snap = await getDoc(doc(db, 'vip_fb_requests', id))
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+}
+
+// ── ADMIN COUNTS ──────────────────────────────────────────────────────────────
 export async function getAdminOverviewCounts() {
-  const [products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims] = await Promise.all([
+  const [products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims, pendingReports] = await Promise.all([
     getCountFromServer(collection(db, 'products')).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'products'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
     getCountFromServer(collection(db, 'shops')).then(s => s.data().count).catch(() => 0),
@@ -701,14 +734,14 @@ export async function getAdminOverviewCounts() {
     getCountFromServer(query(collection(db, 'vip_fb_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'vip_seller_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
     getCountFromServer(query(collection(db, 'claim_requests'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
+    getCountFromServer(query(collection(db, 'reports'), where('status', '==', 'pending'))).then(s => s.data().count).catch(() => 0),
   ])
-  return { products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims }
+  return { products, pendingProducts, shops, articles, orders, pendingOrders, users, vipFbMembers, pendingVipFbReqs, pendingVipSellerReqs, claims, pendingReports }
 }
 
 // ── BULK PARSER ───────────────────────────────────────────────────────────────
 function parseCSVLine(line) {
-  const out = []
-  let cur = '', inQuotes = false
+  const out = []; let cur = '', inQuotes = false
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]
     if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++ }
@@ -716,36 +749,23 @@ function parseCSVLine(line) {
     else if (ch === ',' && !inQuotes) { out.push(cur.trim()); cur = '' }
     else cur += ch
   }
-  out.push(cur.trim())
-  return out
+  out.push(cur.trim()); return out
 }
 
 export async function parseBulkFile(input) {
-  if (typeof input === 'string') {
-    const parsed = JSON.parse(input.trim())
-    return Array.isArray(parsed) ? parsed : [parsed]
-  }
+  if (typeof input === 'string') { const p = JSON.parse(input.trim()); return Array.isArray(p) ? p : [p] }
   const name = input.name.toLowerCase()
-  if (name.endsWith('.json')) {
-    const parsed = JSON.parse(await input.text())
-    return Array.isArray(parsed) ? parsed : [parsed]
-  }
+  if (name.endsWith('.json')) { const p = JSON.parse(await input.text()); return Array.isArray(p) ? p : [p] }
   if (name.endsWith('.csv')) {
     const lines = (await input.text()).split(/\r?\n/).filter(l => l.trim())
     if (lines.length < 2) return []
     const headers = parseCSVLine(lines[0])
-    return lines.slice(1).map(l => {
-      const vals = parseCSVLine(l)
-      const obj = {}
-      headers.forEach((h, i) => { obj[h] = vals[i] || '' })
-      return obj
-    })
+    return lines.slice(1).map(l => { const vals = parseCSVLine(l); const o = {}; headers.forEach((h, i) => { o[h] = vals[i] || '' }); return o })
   }
   if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
     const XLSX = await import('xlsx')
     const wb = XLSX.read(await input.arrayBuffer(), { type: 'array' })
-    const ws = wb.Sheets[wb.SheetNames[0]]
-    return XLSX.utils.sheet_to_json(ws, { defval: '' })
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })
   }
   throw new Error('Chỉ hỗ trợ file .json, .csv hoặc .xlsx')
 }

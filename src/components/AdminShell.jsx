@@ -10,7 +10,7 @@ const SITE_MENU = [
   { href: '/admin/gian-hang',  label: '🏪 Nhà hàng & Shop' },
   { href: '/admin/don-hang',   label: '📦 Đơn hàng toàn sàn' },
   { href: '/admin/vip-member', label: '⭐ VIP Member (>10 SP)' },
-  { href: '/admin/tin-tuc',    label: '📰 Tin sức khoẻ & DD' },
+  { href: '/admin/tin-tuc',    label: '🌿 Sống khoẻ & Báo cáo' },
   { href: '/admin/binh-luan',  label: '💬 Review & Từ cấm' },
   { href: '/admin/thanh-vien', label: '👥 Thành viên & Quyền' },
 ]

@@ -7,6 +7,7 @@ import { SHOP_TYPE_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow } f
 import { ProductCard } from '@/components/Cards'
 import ReviewSection from '@/components/ReviewSection'
 import ImagePicker from '@/components/ImagePicker'
+import ReportButton from '@/components/ReportButton'
 
 export default function UnifiedShopPage({ params }) {
   const { slug } = params
@@ -139,6 +140,9 @@ export default function UnifiedShopPage({ params }) {
           </div>
 
           {shop.bio && <p className="text-sm text-zinc-600 mt-3 leading-relaxed">{shop.bio}</p>}
+          <div className="mt-3 flex items-center justify-end">
+            <ReportButton targetType="shop" targetId={shop.id} targetTitle={shop.name} targetOwnerId={shop.ownerId || shop.id} label="🚩 Báo cáo gian lận / vi phạm" />
+          </div>
 
           {user && !shop.ownerId && (
             <div className="mt-3">
