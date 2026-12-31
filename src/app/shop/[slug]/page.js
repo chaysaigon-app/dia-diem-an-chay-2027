@@ -5,16 +5,18 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import {
   getShopByIdOrSlug, listMyShops, listProducts, updateProduct, deleteProduct,
+  listArticles, updateArticleStatus, deleteArticle,
   submitClaimRequest, getAdminContact,
 } from '@/lib/db'
 import {
   SHOP_TYPE_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow,
   isUserVip, FREE_PRODUCT_LIMIT,
 } from '@/lib/constants'
-import { ProductCard } from '@/components/Cards'
+import { ProductCard, ArticleCard } from '@/components/Cards'
 import ReviewSection from '@/components/ReviewSection'
 import ImagePicker from '@/components/ImagePicker'
 import ReportButton from '@/components/ReportButton'
+import ArticleFormModal from '@/components/ArticleFormModal'
 import {
   ShopFormModal, ProductFormModal, DeleteShopModal, VipLimitModal,
 } from '@/components/ShopOwnerModals'
@@ -27,17 +29,19 @@ export default function UnifiedShopPage({ params }) {
   const [shop, setShop]           = useState(null)
   const [myShops, setMyShops]     = useState([])
   const [products, setProducts]   = useState([])
+  const [articles, setArticles]   = useState([])
   const [loading, setLoading]     = useState(true)
-  const [tab, setTab]             = useState('products') // products | menu | reviews
+  const [tab, setTab]             = useState('products') // products | menu | articles | reviews
   const [lightbox, setLightbox]   = useState('')
   const [toast, setToast]         = useState('')
 
   // Owner Management Modals
-  const [shopModal, setShopModal]   = useState(null) // null | 'edit' | 'create'
-  const [prodModal, setProdModal]   = useState(null) // null | { mode: 'create' } | { mode: 'edit', product }
-  const [showDelShop, setDelShop]   = useState(false)
-  const [showVipPop, setVipPop]     = useState(false)
-  const [adminCt, setAdminCt]       = useState({ zaloAdmin: '', phoneAdmin: '' })
+  const [shopModal, setShopModal] = useState(null) // null | 'edit' | 'create'
+  const [prodModal, setProdModal] = useState(null) // null | { mode: 'create' } | { mode: 'edit', product }
+  const [artModal, setArtModal]   = useState(null) // null | { mode: 'create' } | { mode: 'edit', article }
+  const [showDelShop, setDelShop] = useState(false)
+  const [showVipPop, setVipPop]   = useState(false)
+  const [adminCt, setAdminCt]     = useState({ zaloAdmin: '', phoneAdmin: '' })
 
   // Claim states
   const [showClaim, setShowClaim] = useState(false)
@@ -59,25 +63,46 @@ export default function UnifiedShopPage({ params }) {
       setShop(s)
       if (s) {
         const ownerCheck = Boolean(uid && (s.ownerId === uid || s.id === uid || adminFlag))
-        const statusFilter = ownerCheck ? 'all' : 'active'
+        const prodStatus = ownerCheck ? 'all' : 'active'
+        const artStatus  = ownerCheck ? 'all' : 'published'
 
-        const calls = [
-          listProducts({ shopId: s.id, status: statusFilter, pageSize: 60 }).catch(() => ({ items: [] })),
+        const prodCalls = [
+          listProducts({ shopId: s.id, status: prodStatus, pageSize: 60 }).catch(() => ({ items: [] })),
         ]
         if (s.ownerId && s.ownerId !== s.id) {
-          calls.push(listProducts({ sellerId: s.ownerId, status: statusFilter, pageSize: 60 }).catch(() => ({ items: [] })))
+          prodCalls.push(listProducts({ sellerId: s.ownerId, status: prodStatus, pageSize: 60 }).catch(() => ({ items: [] })))
         }
-        const results = await Promise.all(calls)
-        const map = new Map()
-        for (const r of results) {
+
+        const artCalls = [
+          listArticles({ shopId: s.id, status: artStatus, pageSize: 50 }).catch(() => []),
+        ]
+        const ownerKey = s.ownerId || s.id
+        if (ownerKey) {
+          artCalls.push(listArticles({ authorId: ownerKey, status: artStatus, pageSize: 50 }).catch(() => []))
+        }
+
+        const [prodResults, artResults] = await Promise.all([
+          Promise.all(prodCalls),
+          Promise.all(artCalls),
+        ])
+
+        const pMap = new Map()
+        for (const r of prodResults) {
           for (const item of (r.items || [])) {
-            // Chỉ gộp SP thuộc đúng shopId này (hoặc chưa gắn shopId riêng)
-            if (!item.shopId || item.shopId === s.id) map.set(item.id, item)
+            if (!item.shopId || item.shopId === s.id) pMap.set(item.id, item)
           }
         }
-        const merged = Array.from(map.values()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-        setProducts(merged)
-        if (!ownerCheck && merged.length === 0 && (s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0)) {
+        const mergedProds = Array.from(pMap.values()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+        setProducts(mergedProds)
+
+        const aMap = new Map()
+        for (const list of artResults) {
+          for (const a of (list || [])) aMap.set(a.id, a)
+        }
+        const mergedArts = Array.from(aMap.values()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+        setArticles(mergedArts)
+
+        if (!ownerCheck && mergedProds.length === 0 && (s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0)) {
           setTab('menu')
         }
       }
@@ -134,7 +159,7 @@ export default function UnifiedShopPage({ params }) {
   async function handleToggleProduct(p) {
     const nextStatus = p.status === 'paused' ? 'active' : 'paused'
     await updateProduct(p.id, { status: nextStatus })
-    flash(nextStatus === 'active' ? `✅ Đã hiện lại "${p.name}"` : `👁️ Đã tạm ẩn "${p.name}"`)
+    flash(nextStatus === 'active' ? `✅ Đã hiện lại "${p.name}"` : `🙈 Đã tạm ẩn "${p.name}"`)
     loadShopData(user?.uid, isAdmin)
   }
 
@@ -142,6 +167,20 @@ export default function UnifiedShopPage({ params }) {
     if (!confirm(`Xoá sản phẩm "${p.name}" khỏi gian hàng?`)) return
     await deleteProduct(p.id)
     flash(`🗑️ Đã xoá "${p.name}"`)
+    loadShopData(user?.uid, isAdmin)
+  }
+
+  async function handleToggleArticle(a) {
+    const nextStatus = a.status === 'published' ? 'hidden' : 'published'
+    await updateArticleStatus(a.id, nextStatus)
+    flash(nextStatus === 'published' ? `✅ Đã hiện lại bài "${a.title}"` : `🙈 Đã tạm ẩn bài "${a.title}"`)
+    loadShopData(user?.uid, isAdmin)
+  }
+
+  async function handleDeleteArticle(a) {
+    if (!confirm(`Xoá bài viết "${a.title}"?`)) return
+    await deleteArticle(a.id)
+    flash(`🗑️ Đã xoá bài viết "${a.title}"`)
     loadShopData(user?.uid, isAdmin)
   }
 
@@ -161,14 +200,13 @@ export default function UnifiedShopPage({ params }) {
         </div>
       )}
 
-      {/* Toast message */}
       {toast && (
         <div className="bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs sm:text-sm font-extrabold px-4 py-3 rounded-2xl shadow-sm">
           {toast}
         </div>
       )}
 
-      {/* ── THANH CÔNG CỤ CHỦ GIAN HÀNG (CHỈ HIỆN KHI ĐÚNG CHỦ SHOP VÀO SHOP MÌNH) ── */}
+      {/* ── THANH CÔNG CỤ CHỦ GIAN HÀNG ── */}
       {isOwner && (
         <div className="bg-gradient-to-r from-[#500724] via-pink-800 to-emerald-800 text-white rounded-3xl p-4 shadow-md space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -177,7 +215,7 @@ export default function UnifiedShopPage({ params }) {
                 👑 Quản Lý Trực Tiếp Gian Hàng Của Bạn
               </p>
               <p className="text-xs text-pink-100/95">
-                Thêm, sửa, xoá gian hàng và sản phẩm ngay tại đây · Đang có <strong>{products.length}</strong> sản phẩm
+                Thêm, sửa, xoá gian hàng, sản phẩm và bài viết ngay tại đây · <strong>{products.length}</strong> SP · <strong>{articles.length}</strong> bài viết
               </p>
             </div>
 
@@ -186,26 +224,29 @@ export default function UnifiedShopPage({ params }) {
                 className="px-3.5 py-2 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs shadow-sm">
                 ➕ Thêm sản phẩm
               </button>
+              <button type="button" onClick={() => setArtModal({ mode: 'create', article: null })}
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs shadow-sm">
+                ✍️ Viết bài
+              </button>
               <button type="button" onClick={() => setShopModal('edit')}
                 className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-extrabold text-xs">
                 ✏️ Sửa gian hàng
               </button>
               <button type="button" onClick={() => setShopModal('create')}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs">
-                🏪 + Thêm gian hàng
+                className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-extrabold text-xs">
+                🏪 + Chi nhánh
               </button>
               <button type="button" onClick={() => setDelShop(true)}
                 className="px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white font-extrabold text-xs">
-                🗑️ Xoá gian hàng
+                🗑️ Xoá shop
               </button>
               <Link href="/dashboard?tab=selling"
                 className="px-3 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-yellow-200 font-bold text-xs">
-                📦 Đơn bán &amp; Doanh thu
+                📦 Đơn bán
               </Link>
             </div>
           </div>
 
-          {/* Nếu chủ shop có nhiều gian hàng / chi nhánh -> cho chuyển nhanh */}
           {myShops.length > 1 && (
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-white/15 text-xs">
               <span className="text-pink-100 font-bold flex-shrink-0">Gian hàng của bạn:</span>
@@ -305,21 +346,22 @@ export default function UnifiedShopPage({ params }) {
         </div>
       </div>
 
-      {/* Storefront 3 Tabs */}
-      <div className="bg-white rounded-2xl border border-pink-100 p-1.5 flex gap-1.5 shadow-sm">
+      {/* Storefront 4 Tabs */}
+      <div className="bg-white rounded-2xl border border-pink-100 p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5 shadow-sm">
         {[
-          ['products', `🛍️ Sản phẩm đặt giao (${products.length})`],
-          ['menu', `📋 Menu & Ảnh quán (${(shop.sampleMenu || []).length + (shop.menuPhotos || []).length})`],
-          ['reviews', `⭐ Đánh giá (${shop.reviewCount || 0})`],
+          ['products', `🛍️ Sản phẩm (${products.length})`],
+          ['menu',     `📋 Menu & Ảnh (${(shop.sampleMenu || []).length + (shop.menuPhotos || []).length})`],
+          ['articles', `🌿 Bài viết (${articles.length})`],
+          ['reviews',  `⭐ Đánh giá (${shop.reviewCount || 0})`],
         ].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-pink-50'}`}>
+            className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${tab === k ? 'bg-cta-gradient text-white shadow-sm' : 'text-zinc-600 hover:bg-pink-50'}`}>
             {l}
           </button>
         ))}
       </div>
 
-      {/* TAB 1: PRODUCTS (with Owner Add / Edit / Hide / Delete controls) */}
+      {/* TAB 1: PRODUCTS */}
       {tab === 'products' && (
         products.length === 0 ? (
           <div className="bg-white rounded-2xl border border-pink-100 p-10 text-center space-y-2">
@@ -341,7 +383,7 @@ export default function UnifiedShopPage({ params }) {
               <div key={p.id} className="flex flex-col relative">
                 {isOwner && p.status === 'paused' && (
                   <span className="absolute top-2 left-2 z-10 bg-zinc-900/85 text-yellow-300 text-[10px] font-black px-2 py-0.5 rounded-md shadow">
-                    👁️ Đang tạm ẩn
+                    🙈 Đang tạm ẩn
                   </span>
                 )}
                 <div className={`flex-1 flex flex-col ${p.status === 'paused' ? 'opacity-65' : ''}`}>
@@ -350,17 +392,13 @@ export default function UnifiedShopPage({ params }) {
                 {isOwner && (
                   <div className="mt-1.5 grid grid-cols-3 gap-1 bg-white border border-pink-200 rounded-xl p-1 shadow-sm">
                     <button type="button" onClick={() => setProdModal({ mode: 'edit', product: p })}
-                      className="py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-extrabold">
-                      ✏️ Sửa
-                    </button>
+                      className="py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-extrabold">✏️ Sửa</button>
                     <button type="button" onClick={() => handleToggleProduct(p)}
                       className="py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold">
                       {p.status === 'paused' ? '👁️ Hiện' : '🙈 Ẩn'}
                     </button>
                     <button type="button" onClick={() => handleDeleteProduct(p)}
-                      className="py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold">
-                      🗑️ Xoá
-                    </button>
+                      className="py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold">🗑️ Xoá</button>
                   </div>
                 )}
               </div>
@@ -428,7 +466,65 @@ export default function UnifiedShopPage({ params }) {
         </div>
       )}
 
-      {/* TAB 3: REVIEWS */}
+      {/* TAB 3: BÀI VIẾT ĂN CHAY SỐNG KHOẺ CỦA GIAN HÀNG */}
+      {tab === 'articles' && (
+        <div className="space-y-3">
+          {isOwner && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <p className="font-black text-emerald-950">🌿 Bài viết chia sẻ của {shop.name}</p>
+                <p className="text-emerald-800">Bài viết đăng tại đây sẽ tự động xuất hiện trên mục <strong>Ăn Chay Sống Khoẻ</strong> cho cộng đồng đọc.</p>
+              </div>
+              <button type="button" onClick={() => setArtModal({ mode: 'create', article: null })}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">
+                ✍️ Viết bài mới
+              </button>
+            </div>
+          )}
+
+          {articles.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-pink-100 p-10 text-center space-y-2">
+              <p className="text-4xl">🌿</p>
+              <p className="font-bold text-zinc-700">Gian hàng chưa có bài viết Ăn Chay Sống Khoẻ nào</p>
+              {isOwner && (
+                <button type="button" onClick={() => setArtModal({ mode: 'create', article: null })}
+                  className="inline-block mt-2 bg-emerald-600 text-white text-xs font-black px-5 py-2.5 rounded-xl shadow">
+                  ✍️ Viết bài chia sẻ đầu tiên
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {articles.map(a => (
+                <div key={a.id} className="flex flex-col relative">
+                  {isOwner && a.status !== 'published' && (
+                    <span className="absolute top-2 right-2 z-10 bg-zinc-900/85 text-yellow-300 text-[10px] font-black px-2 py-0.5 rounded-md">
+                      🙈 Đang tạm ẩn
+                    </span>
+                  )}
+                  <div className={a.status !== 'published' ? 'opacity-65' : ''}>
+                    <ArticleCard a={a} />
+                  </div>
+                  {isOwner && (
+                    <div className="mt-1.5 flex gap-1.5 justify-end bg-white border border-emerald-200 rounded-xl p-1.5 shadow-sm">
+                      <button type="button" onClick={() => setArtModal({ mode: 'edit', article: a })}
+                        className="px-3 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-xs font-extrabold">✏️ Sửa bài</button>
+                      <button type="button" onClick={() => handleToggleArticle(a)}
+                        className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold">
+                        {a.status === 'published' ? '🙈 Ẩn bài' : '👁️ Hiện bài'}
+                      </button>
+                      <button type="button" onClick={() => handleDeleteArticle(a)}
+                        className="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold">🗑️ Xoá</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: REVIEWS */}
       {tab === 'reviews' && <ReviewSection targetType="shop" targetId={shop.id} title={`⭐ Đánh giá ${shop.name}`} />}
 
       {/* ── MODALS QUẢN LÝ TRỰC TIẾP ── */}
@@ -466,6 +562,22 @@ export default function UnifiedShopPage({ params }) {
             setProdModal(null)
             setTab('products')
             flash(isEdit ? '✅ Đã cập nhật sản phẩm!' : '🎉 Đã thêm sản phẩm mới lên gian hàng!')
+            loadShopData(user?.uid, isAdmin)
+          }}
+        />
+      )}
+
+      {artModal && (
+        <ArticleFormModal
+          article={artModal.article}
+          authorId={user?.uid}
+          authorName={profile?.displayName || user?.displayName}
+          shop={shop}
+          onClose={() => setArtModal(null)}
+          onSaved={(_slug, isEdit) => {
+            setArtModal(null)
+            setTab('articles')
+            flash(isEdit ? '✅ Đã cập nhật bài viết!' : '🌿 Đã đăng bài viết Ăn Chay Sống Khoẻ thành công!')
             loadShopData(user?.uid, isAdmin)
           }}
         />

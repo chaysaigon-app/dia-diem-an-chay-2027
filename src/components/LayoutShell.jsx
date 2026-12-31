@@ -64,19 +64,21 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
-        {/* Main Bar — Hồng Cánh Sen rực rỡ mà thanh nhã + hoạ tiết cánh sen mờ */}
-        <div className="bg-mall-gradient text-white relative overflow-hidden" style={{ background: 'linear-gradient(125deg, #831843 0%, #be185d 40%, #db2777 65%, #047857 100%)' }}>
-          {/* Subtle decorative lotus petals SVG */}
-          <svg aria-hidden="true" className="pointer-events-none absolute -left-8 -bottom-6 w-40 h-24 opacity-15 text-pink-100" viewBox="0 0 160 90" fill="currentColor">
-            <ellipse cx="45" cy="78" rx="42" ry="14" />
-            <path d="M55 72 C42 42 52 18 72 10 C78 32 76 56 62 74 Z" />
-            <path d="M68 72 C74 36 92 18 112 22 C102 46 88 64 72 74 Z" />
-          </svg>
-          <svg aria-hidden="true" className="pointer-events-none absolute right-2 -top-4 w-44 h-28 opacity-15 text-yellow-200 hidden sm:block" viewBox="0 0 180 100" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <ellipse cx="120" cy="60" rx="52" ry="16" />
-            <ellipse cx="120" cy="60" rx="32" ry="10" />
-            <ellipse cx="120" cy="60" rx="14" ry="4" />
-          </svg>
+        {/* Main Bar — KHÔNG dùng overflow-hidden ở khung cha để menu tài khoản xổ xuống không bị che */}
+        <div className="bg-mall-gradient text-white relative z-30" style={{ background: 'linear-gradient(125deg, #831843 0%, #be185d 40%, #db2777 65%, #047857 100%)' }}>
+          {/* Chỉ cắt tràn riêng lớp SVG hoạ tiết cánh sen */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <svg className="absolute -left-8 -bottom-6 w-40 h-24 opacity-15 text-pink-100" viewBox="0 0 160 90" fill="currentColor">
+              <ellipse cx="45" cy="78" rx="42" ry="14" />
+              <path d="M55 72 C42 42 52 18 72 10 C78 32 76 56 62 74 Z" />
+              <path d="M68 72 C74 36 92 18 112 22 C102 46 88 64 72 74 Z" />
+            </svg>
+            <svg className="absolute right-2 -top-4 w-44 h-28 opacity-15 text-yellow-200 hidden sm:block" viewBox="0 0 180 100" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <ellipse cx="120" cy="60" rx="52" ry="16" />
+              <ellipse cx="120" cy="60" rx="32" ry="10" />
+              <ellipse cx="120" cy="60" rx="14" ry="4" />
+            </svg>
+          </div>
 
           <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
@@ -128,15 +130,19 @@ export default function LayoutShell({ children }) {
                   </button>
                   {menuOpen && (
                     <>
-                      <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                      <div className="absolute right-0 mt-2 w-56 bg-white text-zinc-900 rounded-2xl shadow-2xl border border-pink-100 py-1.5 z-50 text-sm">
-                        <div className="px-4 py-2.5 border-b border-pink-50 bg-pink-50/60">
+                      <div className="fixed inset-0 z-[55]" onClick={() => setMenuOpen(false)} />
+                      <div className="absolute right-0 top-full mt-2 w-60 bg-white text-zinc-900 rounded-2xl shadow-2xl border border-pink-200 py-1.5 z-[60] text-sm">
+                        <div className="px-4 py-2.5 border-b border-pink-50 bg-pink-50/70">
                           <p className="font-extrabold text-pink-950 truncate">{profile?.displayName || user.displayName}</p>
-                          <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+                          <p className="text-[11px] text-zinc-500 truncate">{user.email}</p>
                         </div>
+                        {profile?.shopSlug && (
+                          <Link href={`/shop/${profile.shopSlug}`} onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-extrabold text-pink-800">🏪 Vào Gian hàng của tôi</Link>
+                        )}
                         <Link href="/dashboard?tab=buying" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">🛍️ Đơn mua &amp; Tiền đã mua</Link>
                         <Link href="/dashboard?tab=selling" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">💰 Đơn bán &amp; Doanh thu</Link>
-                        <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">👤 Quản lý tài khoản</Link>
+                        <Link href="/dashboard?tab=articles" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">🌿 Bài viết của tôi</Link>
+                        <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">👤 Tài khoản &amp; Sổ địa chỉ</Link>
                         <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">➕ Đăng bán miễn phí</Link>
                         {isAdmin && (
                           <>
@@ -161,7 +167,7 @@ export default function LayoutShell({ children }) {
         </div>
 
         {/* Clean 3-Tab Sub-Navigation */}
-        <div className="bg-white/95 backdrop-blur border-b-2 border-emerald-200/80">
+        <div className="relative z-10 bg-white/95 backdrop-blur border-b-2 border-emerald-200/80">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {SUB_NAV.map(item => {
               const active = pathname === item.href || pathname?.startsWith(item.href + '/')

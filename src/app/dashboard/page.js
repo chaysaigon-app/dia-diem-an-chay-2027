@@ -7,6 +7,7 @@ import {
   getMyShop, saveShopProfile, listProducts, updateProduct, deleteProduct,
   listOrdersBySeller, listOrdersByBuyer, sendShippingQuote, buyerConfirmShippingQuote,
   updateOrderStatus, completeOrder, cancelOrder, createProduct, parseBulkFile, getAdminContact,
+  listArticles, updateArticleStatus, deleteArticle,
 } from '@/lib/db'
 import {
   PROVINCES, SHOP_TYPES, VEGAN_TYPES, MENU_CATS, ORDER_STATUS, PAYMENT_MAP,
@@ -15,6 +16,8 @@ import {
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 import AddressSelector from '@/components/AddressSelector'
+import ArticleFormModal from '@/components/ArticleFormModal'
+import { ArticleCard } from '@/components/Cards'
 import { EMPTY_ADDRESS, enrichAddress, isAddressComplete, validateAddressError } from '@/lib/vn-address'
 
 const inp = 'w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600'
@@ -39,6 +42,8 @@ export default function DashboardPage() {
   const [buyOrders, setBuyOrders]     = useState([])
   const [sellOrders, setSellOrders]   = useState([])
   const [products, setProducts]       = useState([])
+  const [myArticles, setMyArticles]   = useState([])
+  const [artModal, setArtModal]       = useState(null)
   const [msg, setMsg]                 = useState('')
   const [quoteInputs, setQuoteInputs] = useState({})
   const [quotingId, setQuotingId]     = useState('')
@@ -83,20 +88,21 @@ export default function DashboardPage() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
     if (t === 'orders') setTab('selling')
-    else if (['buying', 'selling', 'products', 'shop', 'account'].includes(t)) setTab(t)
+    else if (['buying', 'selling', 'products', 'articles', 'shop', 'account'].includes(t)) setTab(t)
     else if (t === 'import') { setTab('products'); setShowImport(true) }
   }, [])
 
   async function loadAll() {
     if (!user) return
-    const [s, bo, so, p, ct] = await Promise.all([
+    const [s, bo, so, p, arts, ct] = await Promise.all([
       getMyShop(user.uid).catch(() => null),
       listOrdersByBuyer(user.uid).catch(() => []),
       listOrdersBySeller(user.uid).catch(() => []),
       listProducts({ sellerId: user.uid, status: 'all', pageSize: 100 }).then(r => r.items).catch(() => []),
+      listArticles({ authorId: user.uid, status: 'all', pageSize: 60 }).catch(() => []),
       getAdminContact().catch(() => ({ zaloAdmin: '', phoneAdmin: '' })),
     ])
-    setShop(s); setBuyOrders(bo); setSellOrders(so); setProducts(p); setAdminCt(ct)
+    setShop(s); setBuyOrders(bo); setSellOrders(so); setProducts(p); setMyArticles(arts); setAdminCt(ct)
     if (s) {
       setSForm({
         name: s.name || '', slug: s.slug || '', type: s.type || 'restaurant', veganType: s.veganType || 'thuần chay',
@@ -491,6 +497,7 @@ export default function DashboardPage() {
           ['buying',   `🛍️ Đơn mua & Lịch sử (${buyOrders.length})`],
           ['selling',  `📦 Đơn bán & Doanh thu (${sellOrders.length})`],
           ['products', `🛒 Sản phẩm (${products.length})`],
+          ['articles', `🌿 Bài viết (${myArticles.length})`],
           ['shop',     '🏪 Hồ sơ Nhà hàng'],
           ['account',  '👤 Tài khoản của tôi'],
         ].map(([k, l]) => (
@@ -826,6 +833,74 @@ export default function DashboardPage() {
             </div>
           )})}
         </div>
+      )}
+
+
+      {/* ════════ TAB BÀI VIẾT ĂN CHAY SỐNG KHOẺ CỦA TÔI ════════ */}
+      {tab === 'articles' && (
+        <div className="space-y-3">
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <p className="font-black text-emerald-950">🌿 Quản lý bài viết Ăn Chay Sống Khoẻ ({myArticles.length})</p>
+              <p className="text-emerald-800">Thêm, sửa, ẩn hoặc xoá bài viết chia sẻ của bạn &amp; nhà hàng.</p>
+            </div>
+            <button type="button" onClick={() => setArtModal({ article: null })}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">
+              ✍️ Viết bài mới
+            </button>
+          </div>
+
+          {myArticles.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center border border-pink-100 space-y-2">
+              <p className="text-4xl">🌿</p>
+              <p className="text-sm font-bold text-zinc-600">Bạn chưa đăng bài viết nào.</p>
+              <button type="button" onClick={() => setArtModal({ article: null })}
+                className="inline-block bg-emerald-600 text-white text-xs font-black px-5 py-2.5 rounded-xl">
+                ✍️ Viết bài đầu tiên
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {myArticles.map(a => (
+                <div key={a.id} className="flex flex-col relative">
+                  {a.status !== 'published' && (
+                    <span className="absolute top-2 right-2 z-10 bg-zinc-900/85 text-yellow-300 text-[10px] font-black px-2 py-0.5 rounded-md">
+                      🙈 Đang tạm ẩn
+                    </span>
+                  )}
+                  <div className={a.status !== 'published' ? 'opacity-65' : ''}>
+                    <ArticleCard a={a} />
+                  </div>
+                  <div className="mt-1.5 flex gap-1.5 justify-end bg-white border border-emerald-200 rounded-xl p-1.5 shadow-sm">
+                    <button type="button" onClick={() => setArtModal({ article: a })}
+                      className="px-3 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-xs font-extrabold">✏️ Sửa</button>
+                    <button type="button" onClick={() => updateArticleStatus(a.id, a.status === 'published' ? 'hidden' : 'published').then(() => { flash('✅ Đã đổi trạng thái bài viết'); loadAll() })}
+                      className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold">
+                      {a.status === 'published' ? '🙈 Ẩn' : '👁️ Hiện'}
+                    </button>
+                    <button type="button" onClick={() => confirm(`Xoá bài "${a.title}"?`) && deleteArticle(a.id).then(() => { flash('🗑️ Đã xoá bài viết'); loadAll() })}
+                      className="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold">🗑️ Xoá</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {artModal && (
+        <ArticleFormModal
+          article={artModal.article}
+          authorId={user.uid}
+          authorName={profile?.displayName || user.displayName}
+          shop={shop}
+          onClose={() => setArtModal(null)}
+          onSaved={(_slug, isEdit) => {
+            setArtModal(null)
+            flash(isEdit ? '✅ Đã cập nhật bài viết!' : '🌿 Đã đăng bài Ăn Chay Sống Khoẻ thành công!')
+            loadAll()
+          }}
+        />
       )}
 
       {/* ════════ TAB 4: HỒ SƠ NHÀ HÀNG / SHOP ════════ */}

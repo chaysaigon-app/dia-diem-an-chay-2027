@@ -644,15 +644,28 @@ async function recalcTargetStats(targetType, targetId) {
 }
 
 // ── ARTICLES (ĂN CHAY SỐNG KHOẺ — NHÀ HÀNG & THÀNH VIÊN CÓ THỂ ĐĂNG) ─────────
-export async function listArticles({ topic = '', status = 'published', pageSize = 30 } = {}) {
-  const conds = []
-  if (status && status !== 'all') conds.push(where('status', '==', status))
-  conds.push(limit(Math.max(pageSize * 3, 100)))
-  const snap = await getDocs(query(collection(db, 'articles'), ...conds))
-  let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-  if (topic) items = items.filter(a => (a.topic || a.category) === topic)
-  items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-  return items.slice(0, pageSize)
+export async function listArticles({ topic = '', authorId = '', shopId = '', status = 'published', pageSize = 30 } = {}) {
+  try {
+    const conds = []
+    if (shopId) {
+      conds.push(where('shopId', '==', shopId))
+    } else if (authorId) {
+      conds.push(where('authorId', '==', authorId))
+    } else if (status && status !== 'all') {
+      conds.push(where('status', '==', status))
+    }
+    conds.push(limit(Math.max(pageSize * 3, 120)))
+    const snap = await getDocs(query(collection(db, 'articles'), ...conds))
+    let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    if ((shopId || authorId) && status && status !== 'all') {
+      items = items.filter(a => a.status === status)
+    }
+    if (topic) items = items.filter(a => (a.topic || a.category) === topic)
+    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+    return items.slice(0, pageSize)
+  } catch {
+    return []
+  }
 }
 
 export async function getArticleBySlugOrId(slugOrId) {
@@ -689,6 +702,17 @@ function plainTextToSafeHtml(raw = '') {
     .join('')
 }
 
+export function htmlToPlainText(html = '') {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+    .replace(/<\/(li|div|h[1-6]|p)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export async function createMemberArticle(authorId, authorName, shop, form) {
   const bw = await getBadwords()
   const fullText = `${form.title || ''} ${form.summary || ''} ${form.content || ''}`.toLowerCase()
@@ -698,13 +722,15 @@ export async function createMemberArticle(authorId, authorName, shop, form) {
   }
   const slug = slugify(form.title) + '-' + Date.now().toString(36).slice(-4)
   const tags = String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+  const rawContent = String(form.content || '').trim()
 
   await setDoc(doc(db, 'articles', slug), {
     title: String(form.title || '').trim(),
     slug,
     topic: form.topic || 'dinh-duong',
     summary: String(form.summary || '').trim(),
-    contentHtml: plainTextToSafeHtml(form.content || ''),
+    contentText: rawContent,
+    contentHtml: plainTextToSafeHtml(rawContent),
     coverImage: form.coverImage || '',
     tags,
     authorId,
@@ -716,6 +742,31 @@ export async function createMemberArticle(authorId, authorName, shop, form) {
     updatedAt: serverTimestamp(),
   })
   return slug
+}
+
+export async function updateMemberArticle(id, form) {
+  const bw = await getBadwords()
+  const fullText = `${form.title || ''} ${form.summary || ''} ${form.content || ''}`.toLowerCase()
+  if (bw.enabled && bw.words?.length) {
+    const hit = bw.words.find(w => w && fullText.includes(w.toLowerCase()))
+    if (hit) throw new Error(`Bài viết chứa từ không phù hợp: "${hit}"`)
+  }
+  const tags = Array.isArray(form.tags)
+    ? form.tags
+    : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+  const rawContent = String(form.content || '').trim()
+
+  await updateDoc(doc(db, 'articles', id), {
+    title: String(form.title || '').trim(),
+    topic: form.topic || 'dinh-duong',
+    summary: String(form.summary || '').trim(),
+    contentText: rawContent,
+    contentHtml: plainTextToSafeHtml(rawContent),
+    coverImage: form.coverImage || '',
+    tags,
+    updatedAt: serverTimestamp(),
+  })
+  return id
 }
 
 export async function saveArticle(id, form) {
