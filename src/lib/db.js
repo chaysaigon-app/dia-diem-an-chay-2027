@@ -416,18 +416,24 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     }).catch(() => null)
   }
 
-  const price = parseInt(String(form.price || 0).replace(/\D/g, '')) || 0
-  if (price < MIN_PRODUCT_PRICE) {
-    throw new Error(`Mọi sản phẩm bắt buộc phải có giá bán (tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ).`)
+  const rawPriceStr = String(form.price ?? '').replace(/\D/g, '')
+  if (rawPriceStr === '') {
+    throw new Error(`Vui lòng nhập giá bán (0đ cho quà tặng tri ân, hoặc từ ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ trở lên).`)
   }
-  const rawSale = parseInt(String(form.salePrice || 0).replace(/\D/g, '')) || 0
-  if (rawSale > 0 && rawSale < MIN_PRODUCT_PRICE) {
+  const price = parseInt(rawPriceStr, 10) || 0
+  if (price > 0 && price < MIN_PRODUCT_PRICE) {
+    throw new Error(`Giá bán phải là 0đ (quà tặng tri ân) hoặc từ ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ trở lên.`)
+  }
+  const rawSale = parseInt(String(form.salePrice || 0).replace(/\D/g, ''), 10) || 0
+  if (price > 0 && rawSale > 0 && rawSale < MIN_PRODUCT_PRICE) {
     throw new Error(`Giá khuyến mãi phải từ ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ trở lên (hoặc để trống).`)
   }
-  if (rawSale >= price) {
+  if (price > 0 && rawSale >= price) {
     throw new Error('Giá khuyến mãi phải nhỏ hơn giá bán thường.')
   }
-  const salePrice = rawSale > 0 ? rawSale : 0
+  const salePrice = (price > 0 && rawSale > 0) ? rawSale : 0
+  const rawStockStr = form.stock === null || form.stock === undefined ? '' : String(form.stock).replace(/\D/g, '')
+  const stock = rawStockStr === '' ? null : Math.max(0, parseInt(rawStockStr, 10) || 0)
   const tags = Array.isArray(form.tags)
     ? form.tags
     : String(form.tags || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -447,6 +453,8 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     price,
     salePrice,
     originalPrice: 0,
+    isFreeGift: price === 0,
+    stock,
     priceNegotiable: false,
     shippingMethods: ['pickup', 'delivery'],
     province: form.province || activeShop?.province || 'Chưa phân loại',
@@ -468,18 +476,26 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
 export async function updateProduct(id, data) {
   const upd = { ...data, updatedAt: serverTimestamp() }
   if (data.price !== undefined) {
-    const p = parseInt(String(data.price).replace(/\D/g, '')) || 0
-    if (p < MIN_PRODUCT_PRICE) throw new Error(`Giá bán bắt buộc tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ.`)
+    const rawP = String(data.price ?? '').replace(/\D/g, '')
+    if (rawP === '') throw new Error(`Vui lòng nhập giá bán (0đ hoặc tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ).`)
+    const p = parseInt(rawP, 10) || 0
+    if (p > 0 && p < MIN_PRODUCT_PRICE) throw new Error(`Giá bán phải là 0đ (quà tặng tri ân) hoặc từ ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ trở lên.`)
     upd.price = p
+    upd.isFreeGift = p === 0
     upd.priceNegotiable = false
     upd.originalPrice = 0
+    if (p === 0) upd.salePrice = 0
   }
-  if (data.salePrice !== undefined) {
-    const sp = parseInt(String(data.salePrice || 0).replace(/\D/g, '')) || 0
+  if (data.salePrice !== undefined && upd.price !== 0) {
+    const sp = parseInt(String(data.salePrice || 0).replace(/\D/g, ''), 10) || 0
     if (sp > 0 && sp < MIN_PRODUCT_PRICE) throw new Error(`Giá khuyến mãi tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ (hoặc để trống).`)
     if (upd.price !== undefined && sp >= upd.price) throw new Error('Giá khuyến mãi phải nhỏ hơn giá bán thường.')
     upd.salePrice = sp
     upd.originalPrice = 0
+  }
+  if (data.stock !== undefined) {
+    const rawS = data.stock === null ? '' : String(data.stock).replace(/\D/g, '')
+    upd.stock = rawS === '' ? null : Math.max(0, parseInt(rawS, 10) || 0)
   }
   if (data.images !== undefined) {
     upd.images = (data.images || []).filter(u => typeof u === 'string' && u.startsWith('http'))
@@ -512,6 +528,22 @@ export async function createOrder({
   sellerId, shopId, shopName, shopPhone,
   items, shippingMethod = 'delivery', paymentMethod = 'cash', bankInfo = null,
 }) {
+  // Kiểm tra tồn kho trước khi tạo đơn (nếu sản phẩm có cài đặt SL tồn kho)
+  const stockUpdates = []
+  for (const it of (items || [])) {
+    if (!it.productId) continue
+    const snap = await getDoc(doc(db, 'products', it.productId)).catch(() => null)
+    if (snap && snap.exists()) {
+      const pData = snap.data()
+      if (typeof pData.stock === 'number') {
+        const want = Math.max(1, Number(it.qty) || 1)
+        if (pData.stock <= 0) throw new Error(`Sản phẩm "${pData.name || it.name}" hiện đã hết hàng.`)
+        if (pData.stock < want) throw new Error(`Sản phẩm "${pData.name || it.name}" chỉ còn ${pData.stock} trong kho.`)
+        stockUpdates.push({ productId: it.productId, nextStock: Math.max(0, pData.stock - want) })
+      }
+    }
+  }
+
   const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0)
   const orderCode = makeOrderCode()
   const ref = await addDoc(collection(db, 'orders'), {
@@ -523,6 +555,19 @@ export async function createOrder({
     status: 'pending', cancelReason: '',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   })
+
+  // Tự động trừ tồn kho cho các sản phẩm có theo dõi SL tồn
+  if (stockUpdates.length > 0) {
+    await Promise.all(
+      stockUpdates.map(u =>
+        updateDoc(doc(db, 'products', u.productId), {
+          stock: u.nextStock,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {})
+      )
+    )
+  }
+
   return { orderId: ref.id, orderCode }
 }
 
@@ -589,7 +634,26 @@ export async function completeOrder(order, actor = 'buyer') {
 }
 
 export async function cancelOrder(orderId, reason = '', actor = 'buyer') {
+  const snap = await getDoc(doc(db, 'orders', orderId)).catch(() => null)
+  const ord = snap && snap.exists() ? snap.data() : null
   await updateOrderStatus(orderId, 'cancelled', String(reason || '').trim() || 'Huỷ đơn', actor)
+  // Tự động hoàn lại SL tồn kho khi huỷ đơn chưa hoàn thành
+  if (ord && ord.status !== 'cancelled' && ord.status !== 'completed' && Array.isArray(ord.items)) {
+    await Promise.all(
+      ord.items
+        .filter(it => it.productId)
+        .map(async it => {
+          const pSnap = await getDoc(doc(db, 'products', it.productId)).catch(() => null)
+          if (pSnap && pSnap.exists() && typeof pSnap.data().stock === 'number') {
+            const qty = Math.max(1, Number(it.qty) || 1)
+            await updateDoc(doc(db, 'products', it.productId), {
+              stock: increment(qty),
+              updatedAt: serverTimestamp(),
+            }).catch(() => {})
+          }
+        })
+    )
+  }
 }
 
 export async function deleteOrder(orderId) { await deleteDoc(doc(db, 'orders', orderId)) }

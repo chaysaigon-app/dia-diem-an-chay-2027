@@ -252,39 +252,69 @@ export function slugify(str = '') {
 }
 
 export function fmtVnd(n) {
-  const num = Number(n) || 0
-  if (num <= 0) return 'Chưa cập nhật giá'
+  if (n === null || n === undefined || n === '') return 'Chưa cập nhật giá'
+  const num = Number(n)
+  if (Number.isNaN(num) || num < 0) return 'Chưa cập nhật giá'
+  if (num === 0) return '0đ'
   return new Intl.NumberFormat('vi-VN').format(num) + 'đ'
 }
 
 
-// Tính giá bán thực tế, giá gạch ngang và % giảm (dùng Giá bán + Giá khuyến mãi như Shopee)
+// Tính giá bán thực tế, giá gạch ngang, % giảm & nhận diện Sản phẩm tặng tri ân (0đ)
 export function getSaleInfo(p) {
-  const listPrice = Number(p?.price) || 0
-  const salePrice = Number(p?.salePrice) || 0
-  if (salePrice >= MIN_PRODUCT_PRICE && salePrice < listPrice) {
+  const hasPrice  = p?.price !== null && p?.price !== undefined && p?.price !== ''
+  const listPrice = hasPrice ? Number(p.price) : -1
+  if (listPrice === 0) {
     return {
-      finalPrice:  salePrice,
-      strikePrice: listPrice,
-      discountPct: Math.round((1 - salePrice / listPrice) * 100),
-      isOnSale:    true,
+      finalPrice:  0,
+      strikePrice: 0,
+      discountPct: 0,
+      isOnSale:    false,
+      isFreeGift:  true,
     }
   }
-  // Tương thích ngược nếu có sản phẩm cũ dùng originalPrice
-  const orig = Number(p?.originalPrice) || 0
-  if (orig > listPrice && listPrice >= MIN_PRODUCT_PRICE) {
+  const safePrice = Math.max(0, Number(p?.price) || 0)
+  const salePrice = Number(p?.salePrice) || 0
+  if (salePrice >= MIN_PRODUCT_PRICE && salePrice < safePrice) {
     return {
-      finalPrice:  listPrice,
-      strikePrice: orig,
-      discountPct: Math.round((1 - listPrice / orig) * 100),
+      finalPrice:  salePrice,
+      strikePrice: safePrice,
+      discountPct: Math.round((1 - salePrice / safePrice) * 100),
       isOnSale:    true,
+      isFreeGift:  false,
+    }
+  }
+  const orig = Number(p?.originalPrice) || 0
+  if (orig > safePrice && safePrice >= MIN_PRODUCT_PRICE) {
+    return {
+      finalPrice:  safePrice,
+      strikePrice: orig,
+      discountPct: Math.round((1 - safePrice / orig) * 100),
+      isOnSale:    true,
+      isFreeGift:  false,
     }
   }
   return {
-    finalPrice:  listPrice,
+    finalPrice:  safePrice,
     strikePrice: 0,
     discountPct: 0,
     isOnSale:    false,
+    isFreeGift:  false,
+  }
+}
+
+// Trạng thái tồn kho sản phẩm (null = không giới hạn, 0 = hết hàng, 1..5 = sắp hết)
+export function getStockInfo(p) {
+  if (p?.stock === null || p?.stock === undefined || p?.stock === '') {
+    return { tracked: false, count: null, isOutOfStock: false, isLowStock: false, label: 'Không giới hạn' }
+  }
+  const count = Math.max(0, Math.floor(Number(p.stock) || 0))
+  return {
+    tracked:      true,
+    count,
+    isOutOfStock: count === 0,
+    isLowStock:   count > 0 && count <= 5,
+    label:        count === 0 ? 'Hết hàng' : `Còn ${count}`,
   }
 }
 

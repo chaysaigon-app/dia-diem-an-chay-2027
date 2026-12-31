@@ -10,7 +10,7 @@ import {
 } from '@/lib/db'
 import {
   SHOP_TYPE_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow,
-  isUserVip, FREE_PRODUCT_LIMIT,
+  isUserVip, FREE_PRODUCT_LIMIT, getStockInfo,
 } from '@/lib/constants'
 import { ProductCard, ArticleCard } from '@/components/Cards'
 import ReviewSection from '@/components/ReviewSection'
@@ -389,8 +389,18 @@ export default function UnifiedShopPage({ params }) {
                 <div className={`flex-1 flex flex-col ${p.status === 'paused' ? 'opacity-65' : ''}`}>
                   <ProductCard p={p} />
                 </div>
-                {isOwner && (
-                  <div className="mt-1.5 grid grid-cols-3 gap-1 bg-white border border-pink-200 rounded-xl p-1 shadow-sm">
+                {isOwner && (() => {
+                  const st = getStockInfo(p)
+                  return (
+                    <div className="mt-1.5 space-y-1">
+                      <div className={`text-[10px] font-extrabold text-center py-0.5 rounded-lg border ${
+                        st.isOutOfStock ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : st.isLowStock ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      }`}>
+                        📦 {st.tracked ? (st.isOutOfStock ? 'Hết hàng (0)' : `Tồn kho: ${st.count}`) : 'Kho: Không giới hạn'}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1 bg-white border border-pink-200 rounded-xl p-1 shadow-sm">
                     <button type="button" onClick={() => setProdModal({ mode: 'edit', product: p })}
                       className="py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-extrabold whitespace-nowrap">Sửa</button>
                     <button type="button" onClick={() => handleToggleProduct(p)}
@@ -399,8 +409,10 @@ export default function UnifiedShopPage({ params }) {
                     </button>
                     <button type="button" onClick={() => handleDeleteProduct(p)}
                       className="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold whitespace-nowrap">Xoá</button>
-                  </div>
-                )}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
             ))}
           </div>

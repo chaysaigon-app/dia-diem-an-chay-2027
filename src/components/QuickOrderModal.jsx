@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { createOrder } from '@/lib/db'
-import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, MIN_PRODUCT_PRICE, fmtVnd, buildZalo, buildMapsDir, getSaleInfo } from '@/lib/constants'
+import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, MIN_PRODUCT_PRICE, fmtVnd, buildZalo, buildMapsDir, getSaleInfo, getStockInfo } from '@/lib/constants'
 import { EMPTY_ADDRESS, enrichAddress, isAddressComplete, validateAddressError } from '@/lib/vn-address'
 import AddressSelector from '@/components/AddressSelector'
 
@@ -53,11 +53,13 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
     }
   }, [profile])
 
-  const { finalPrice: unitPrice, strikePrice, isOnSale } = getSaleInfo(product)
+  const { finalPrice: unitPrice, strikePrice, isOnSale, isFreeGift } = getSaleInfo(product)
+  const stockInfo    = getStockInfo(product)
+  const maxQty       = stockInfo.tracked ? Math.max(0, stockInfo.count) : 999
   const subtotal     = unitPrice * qty
   const isPickup     = shipping === 'pickup'
   const zaloUrl      = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
-  const invalidPrice = unitPrice < MIN_PRODUCT_PRICE
+  const invalidPrice = unitPrice < 0 || (unitPrice > 0 && unitPrice < MIN_PRODUCT_PRICE)
 
   const selectedSaved = savedList.find(a => a.id === useSavedId) || null
 
@@ -65,6 +67,8 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
     e.preventDefault()
     if (!user) return setErr('Vui lòng đăng nhập để đặt hàng')
     if (invalidPrice) return setErr('Sản phẩm này chưa có giá hợp lệ nên chưa thể đặt hàng.')
+    if (stockInfo.isOutOfStock) return setErr('Sản phẩm này hiện đã hết hàng.')
+    if (stockInfo.tracked && qty > stockInfo.count) return setErr(`Chỉ còn ${stockInfo.count} sản phẩm trong kho.`)
 
     let finalPhone   = phone.trim()
     let finalName    = recipient.trim() || profile?.displayName || user.displayName || 'Khách hàng'
@@ -141,7 +145,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto p-4 sm:p-5 pb-safe">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-black text-lg text-pink-950">🛒 Đặt Hàng Trực Tiếp</h3>
+          <h3 className="font-black text-lg text-pink-950">{isFreeGift ? '🎁 Nhận Quà Tặng Tri Ân (0đ)' : '🛒 Đặt Hàng Trực Tiếp'}</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-pink-50 text-pink-700 font-bold">✕</button>
         </div>
 
@@ -184,6 +188,12 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               <Link href={`/dang-ky?redirect=${encodeURIComponent(`/san-pham/${product.id}`)}`} onClick={onClose} className="bg-pink-50 text-pink-800 border border-pink-200 font-extrabold px-5 py-2.5 rounded-full text-sm">Đăng ký mới</Link>
             </div>
           </div>
+        ) : stockInfo.isOutOfStock ? (
+          <div className="text-center py-6 space-y-3">
+            <p className="text-4xl">⛔</p>
+            <p className="text-sm font-black text-rose-600">Sản phẩm này hiện đã tạm hết hàng.</p>
+            {zaloUrl && <a href={zaloUrl} target="_blank" rel="noreferrer" className="inline-block px-5 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">💬 Nhắn Zalo hỏi nhà hàng</a>}
+          </div>
         ) : invalidPrice ? (
           <div className="text-center py-6 space-y-3">
             <p className="text-3xl">⚠️</p>
@@ -192,22 +202,28 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
         ) : (
           <form onSubmit={handleOrder} className="space-y-3.5">
             {/* Product summary */}
-            <div className="flex items-center gap-3 p-3 rounded-2xl bg-pink-50 border border-pink-100">
+            <div className={`flex items-center gap-3 p-3 rounded-2xl border ${isFreeGift ? 'bg-amber-50 border-amber-300' : 'bg-pink-50 border-pink-100'}`}>
               {product.images?.[0]
                 ? <img src={product.images[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
                 : <div className="w-14 h-14 rounded-xl bg-white flex items-center justify-center text-2xl">🪷</div>
               }
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm text-zinc-900 line-clamp-1">{product.name}</p>
-                <div className="flex items-baseline gap-1.5">
-                  <p className="text-sm font-black text-rose-600">{fmtVnd(unitPrice)}</p>
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <p className={`text-sm font-black ${isFreeGift ? 'text-amber-700' : 'text-rose-600'}`}>
+                    {isFreeGift ? '🎁 0đ · Quà tặng tri ân' : fmtVnd(unitPrice)}
+                  </p>
                   {isOnSale && <span className="text-[11px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
                 </div>
+                {stockInfo.tracked && (
+                  <p className="text-[10px] font-bold text-emerald-700 mt-0.5">📦 Kho còn {stockInfo.count} {product.unit || 'sp'}</p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))} className="w-7 h-7 rounded-lg bg-white border border-pink-300 font-black text-pink-700">−</button>
                 <span className="font-black text-sm w-5 text-center">{qty}</span>
-                <button type="button" onClick={() => setQty(q => q + 1)} className="w-7 h-7 rounded-lg bg-pink-600 text-white font-black">+</button>
+                <button type="button" onClick={() => setQty(q => Math.min(maxQty, q + 1))} disabled={qty >= maxQty}
+                  className="w-7 h-7 rounded-lg bg-pink-600 disabled:opacity-40 text-white font-black">+</button>
               </div>
             </div>
 
@@ -350,7 +366,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
 
             <button type="submit" disabled={saving}
               className="w-full py-3 rounded-xl bg-cta-gradient hover:opacity-95 disabled:opacity-40 text-white font-black text-sm shadow-md">
-              {saving ? '⏳ Đang gửi đơn...' : (isPickup ? `Đặt nhận tại nhà hàng · ${fmtVnd(subtotal)}` : `Gửi đơn để nhà hàng báo giá ship`)}
+              {saving ? '⏳ Đang gửi đơn...' : (isFreeGift ? (isPickup ? '🎁 Xác nhận nhận quà tại quán (0đ)' : '🎁 Gửi đơn nhận quà (báo phí ship)') : (isPickup ? `Đặt nhận tại nhà hàng · ${fmtVnd(subtotal)}` : `Gửi đơn để nhà hàng báo giá ship`))}
             </button>
           </form>
         )}

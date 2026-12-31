@@ -203,8 +203,9 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
   const [form, setForm] = useState({
     name:        product?.name || '',
     category:    product?.category || 'food',
-    price:       product?.price ? String(product.price) : '',
+    price:       product?.price !== undefined && product?.price !== null && product?.price !== '' ? String(product.price) : '',
     salePrice:   product?.salePrice ? String(product.salePrice) : '',
+    stock:       product?.stock !== undefined && product?.stock !== null && product?.stock !== '' ? String(product.stock) : '',
     unit:        product?.unit || '',
     description: product?.description || '',
     shopPhone:   product?.shopPhone || shop?.phone || '',
@@ -221,11 +222,14 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
   async function handleSubmit(e) {
     e.preventDefault(); setErr('')
     if (!form.name.trim()) return setErr('Vui lòng nhập tên sản phẩm')
-    const priceNum = parseInt(String(form.price || 0).replace(/\D/g, '')) || 0
-    const saleNum  = parseInt(String(form.salePrice || 0).replace(/\D/g, '')) || 0
-    if (priceNum < MIN_PRODUCT_PRICE) return setErr(`Mọi sản phẩm bắt buộc có giá bán tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)}`)
-    if (saleNum > 0 && saleNum < MIN_PRODUCT_PRICE) return setErr(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống)`)
-    if (saleNum >= priceNum) return setErr('Giá khuyến mãi phải nhỏ hơn Giá bán thường')
+    const rawPriceStr = String(form.price ?? '').replace(/\D/g, '')
+    if (rawPriceStr === '') return setErr(`Vui lòng nhập giá bán (0đ cho quà tặng tri ân, hoặc từ ${fmtMoney(MIN_PRODUCT_PRICE)} trở lên)`)
+    const priceNum = parseInt(rawPriceStr, 10) || 0
+    const saleNum  = parseInt(String(form.salePrice || 0).replace(/\D/g, ''), 10) || 0
+    if (priceNum > 0 && priceNum < MIN_PRODUCT_PRICE) return setErr(`Giá bán phải là 0đ (quà tặng tri ân) hoặc từ ${fmtMoney(MIN_PRODUCT_PRICE)} trở lên`)
+    if (priceNum > 0 && saleNum > 0 && saleNum < MIN_PRODUCT_PRICE) return setErr(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống)`)
+    if (priceNum > 0 && saleNum >= priceNum) return setErr('Giá khuyến mãi phải nhỏ hơn Giá bán thường')
+    const stockVal = String(form.stock ?? '').replace(/\D/g, '') === '' ? null : Math.max(0, parseInt(String(form.stock).replace(/\D/g, ''), 10) || 0)
     if (!form.images.length) return setErr('Vui lòng tải lên ít nhất 1 ảnh sản phẩm')
 
     const prov = form.locationDetail?.canonicalProvince || form.locationDetail?.province || form.province || shop?.province || ''
@@ -239,7 +243,8 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
           name: form.name.trim(),
           category: form.category,
           price: priceNum,
-          salePrice: saleNum,
+          salePrice: priceNum === 0 ? 0 : saleNum,
+          stock: stockVal,
           unit: form.unit.trim(),
           description: form.description.trim(),
           shopPhone: form.shopPhone.trim(),
@@ -254,7 +259,8 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
         await createProduct(sellerId, shop, {
           ...form,
           price: priceNum,
-          salePrice: saleNum,
+          salePrice: priceNum === 0 ? 0 : saleNum,
+          stock: stockVal,
           province: prov,
           ward,
           shopName: shop?.name || 'Nhà hàng chay',
@@ -307,20 +313,45 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-extrabold text-pink-950">💰 Giá bán &amp; Tồn kho</span>
+              <button type="button"
+                onClick={() => setForm(p => p.price === '0' ? { ...p, price: '' } : { ...p, price: '0', salePrice: '' })}
+                className={`text-xs font-black px-3 py-1 rounded-full border transition-all ${
+                  form.price === '0'
+                    ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white border-amber-500 shadow-sm'
+                    : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                }`}>
+                {form.price === '0' ? '✓ Đang là Quà Tặng Tri Ân (0đ)' : '🎁 Đặt làm Quà Tặng Tri Ân (0đ)'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className={lbl}>Giá bán (VNĐ) *</label>
-                <input value={form.price} onChange={e => setForm(p => ({ ...p, price: e.target.value.replace(/\D/g, '') }))}
-                  required min={MIN_PRODUCT_PRICE} inputMode="numeric" placeholder="65000" className={inp + ' font-bold'} />
+                <input value={form.price} onChange={e => setForm(p => ({ ...p, price: e.target.value.replace(/\D/g, ''), ...(e.target.value.replace(/\D/g, '') === '0' ? { salePrice: '' } : {}) }))}
+                  required inputMode="numeric" placeholder="0 hoặc 65000" className={inp + ' font-bold'} />
               </div>
               <div>
-                <label className={lbl}>Giá khuyến mãi (tuỳ chọn)</label>
-                <input value={form.salePrice} onChange={e => setForm(p => ({ ...p, salePrice: e.target.value.replace(/\D/g, '') }))}
-                  inputMode="numeric" placeholder="55000 (nhỏ hơn giá bán)" className={inp + ' font-bold text-rose-600'} />
+                <label className={lbl}>Giá khuyến mãi</label>
+                <input value={form.salePrice} disabled={form.price === '0'}
+                  onChange={e => setForm(p => ({ ...p, salePrice: e.target.value.replace(/\D/g, '') }))}
+                  inputMode="numeric" placeholder={form.price === '0' ? 'Không áp dụng' : '55000'} className={inp + ' font-bold text-rose-600 disabled:bg-zinc-50'} />
+              </div>
+              <div>
+                <label className={lbl}>📦 SL Tồn kho</label>
+                <input value={form.stock} onChange={e => setForm(p => ({ ...p, stock: e.target.value.replace(/\D/g, '') }))}
+                  inputMode="numeric" placeholder="Trống = không giới hạn" className={inp + ' font-bold text-emerald-800'} />
               </div>
             </div>
-            {Number(form.price) >= MIN_PRODUCT_PRICE && (
+
+            {form.price === '0' ? (
+              <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border-2 border-amber-300 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
+                <span className="bg-gradient-to-r from-amber-500 to-rose-500 text-white font-black px-2 py-0.5 rounded-md">🎁 TẶNG TRI ÂN · 0Đ</span>
+                <span className="text-amber-900 font-bold">Sản phẩm sẽ được tô màu nổi bật trên sàn như quà tặng tri ân!</span>
+              </div>
+            ) : Number(form.price) >= MIN_PRODUCT_PRICE ? (
               <div className="bg-pink-50/70 border border-pink-100 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
                 <span className="text-zinc-500 font-semibold">Hiển thị trên sàn:</span>
                 {Number(form.salePrice) >= MIN_PRODUCT_PRICE && Number(form.salePrice) < Number(form.price) ? (
@@ -335,7 +366,7 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
                   <span className="font-black text-rose-600 text-sm">{fmtMoney(form.price)}</span>
                 )}
               </div>
-            )}
+            ) : null}
           </div>
 
           <AddressSelector

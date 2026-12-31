@@ -1,29 +1,57 @@
 import Link from 'next/link'
-import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, WELLNESS_TOPIC_MAP, fmtVnd, fmtDate, buildMapsDir, isOpenNow, getSaleInfo } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, SHOP_TYPE_MAP, WELLNESS_TOPIC_MAP, fmtVnd, fmtDate, buildMapsDir, isOpenNow, getSaleInfo, getStockInfo } from '@/lib/constants'
 
 export function ProductCard({ p }) {
   const thumb = p.images?.[0]
-  const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(p)
+  const { finalPrice, strikePrice, discountPct, isOnSale, isFreeGift } = getSaleInfo(p)
+  const stockInfo = getStockInfo(p)
 
   return (
     <Link href={`/san-pham/${p.id}`}
-      className="group bg-white rounded-2xl border border-pink-100 hover:border-pink-400 hover:shadow-lg hover:shadow-pink-500/12 hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col">
+      className={`group rounded-2xl hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col ${
+        isFreeGift
+          ? 'bg-gradient-to-b from-amber-50 via-white to-rose-50/80 border-2 border-amber-400 ring-2 ring-amber-200/70 shadow-md shadow-amber-300/30 hover:border-orange-500 hover:shadow-lg'
+          : 'bg-white border border-pink-100 hover:border-pink-400 hover:shadow-lg hover:shadow-pink-500/12'
+      }`}>
       <div className="relative aspect-square bg-pink-50/50 overflow-hidden">
         {thumb ? (
-          <img src={thumb} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <img src={thumb} alt={p.name} loading="lazy"
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${stockInfo.isOutOfStock ? 'grayscale opacity-70' : ''}`} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-4xl">🪷</div>
         )}
-        {p.featured && (
+
+        {/* Nhãn nổi bật cho Sản phẩm Tặng Tri Ân 0đ */}
+        {isFreeGift ? (
+          <span className="absolute top-1.5 left-0 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-[10px] font-black px-2.5 py-0.5 rounded-r-full shadow-md tracking-wide">
+            🎁 TẶNG TRI ÂN · 0Đ
+          </span>
+        ) : p.featured ? (
           <span className="absolute top-1.5 left-0 bg-cta-gradient text-white text-[10px] font-black px-2 py-0.5 rounded-r-full shadow">
             🪷 Nổi bật
           </span>
-        )}
-        {discountPct > 0 && (
+        ) : null}
+
+        {!isFreeGift && discountPct > 0 && (
           <span className="absolute top-0 right-0 bg-yellow-300 text-rose-700 text-[10px] font-black px-1.5 py-1 rounded-bl-xl leading-none shadow-sm">
             -{discountPct}%
           </span>
         )}
+
+        {stockInfo.isOutOfStock && (
+          <div className="absolute inset-0 bg-zinc-900/45 flex items-center justify-center">
+            <span className="bg-zinc-900/90 text-white text-[11px] font-black px-3 py-1 rounded-full border border-white/30 shadow">
+              ⛔ HẾT HÀNG
+            </span>
+          </div>
+        )}
+
+        {!stockInfo.isOutOfStock && stockInfo.isLowStock && (
+          <span className="absolute bottom-1.5 right-1.5 bg-rose-600/95 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow">
+            🔥 Còn {stockInfo.count}
+          </span>
+        )}
+
         {p.isVegan !== false && (
           <span className="absolute bottom-1.5 left-1.5 bg-emerald-900/80 backdrop-blur-sm text-emerald-100 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md">
             🌿 Thuần chay
@@ -32,13 +60,13 @@ export function ProductCard({ p }) {
       </div>
 
       <div className="p-2.5 flex-1 flex flex-col">
-        <h3 className="text-xs sm:text-[13px] font-bold text-zinc-900 line-clamp-2 leading-snug min-h-[2.4em]">
+        <h3 className={`text-xs sm:text-[13px] font-bold line-clamp-2 leading-snug min-h-[2.4em] ${isFreeGift ? 'text-amber-950' : 'text-zinc-900'}`}>
           {p.name}
         </h3>
 
         <div className="flex flex-wrap gap-1 mt-1.5 mb-2">
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 truncate max-w-[115px]">
-            {(PRODUCT_CAT_MAP[p.category] || 'Sản phẩm chay').replace(/^\S+\s*/, '')}
+          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded truncate max-w-[115px] ${isFreeGift ? 'bg-amber-100 text-amber-900' : 'bg-pink-50 text-pink-700'}`}>
+            {isFreeGift ? '🎁 Quà tặng tri ân' : (PRODUCT_CAT_MAP[p.category] || 'Sản phẩm chay').replace(/^\S+\s*/, '')}
           </span>
           {p.shopName && (
             <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 truncate max-w-[100px]">
@@ -48,14 +76,26 @@ export function ProductCard({ p }) {
         </div>
 
         <div className="mt-auto">
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(finalPrice)}</span>
-            {isOnSale && <span className="text-[10px] text-zinc-500 line-through">{fmtVnd(strikePrice)}</span>}
-          </div>
+          {isFreeGift ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 bg-gradient-to-r from-amber-400 to-orange-500 text-white font-black text-xs sm:text-sm px-2 py-0.5 rounded-lg shadow-sm">
+                🎁 0đ · Tặng Tri Ân
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(finalPrice)}</span>
+              {isOnSale && <span className="text-[10px] text-zinc-500 line-through">{fmtVnd(strikePrice)}</span>}
+            </div>
+          )}
 
           <div className="flex items-center justify-between text-[10px] text-zinc-600 mt-1.5 gap-1">
             <span className="flex items-center gap-0.5">
-              {p.reviewCount > 0 ? (
+              {stockInfo.tracked ? (
+                <span className={`font-bold ${stockInfo.isOutOfStock ? 'text-rose-600' : stockInfo.isLowStock ? 'text-amber-700' : 'text-emerald-700'}`}>
+                  {stockInfo.isOutOfStock ? 'Hết hàng' : `Kho: ${stockInfo.count}`}
+                </span>
+              ) : p.reviewCount > 0 ? (
                 <><span className="text-amber-400">★</span><span className="font-bold text-zinc-700">{p.rating}</span></>
               ) : (
                 <span className="text-pink-600 font-bold">Mới</span>
@@ -69,8 +109,14 @@ export function ProductCard({ p }) {
         </div>
       </div>
 
-      <div className="bg-pink-50/80 group-hover:bg-pink-600 text-pink-700 group-hover:text-white text-[11px] font-extrabold text-center py-1.5 transition-colors">
-        Xem &amp; Đặt ngay →
+      <div className={`text-[11px] font-extrabold text-center py-1.5 transition-colors ${
+        stockInfo.isOutOfStock
+          ? 'bg-zinc-100 text-zinc-500'
+          : isFreeGift
+            ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white group-hover:opacity-95'
+            : 'bg-pink-50/80 group-hover:bg-pink-600 text-pink-700 group-hover:text-white'
+      }`}>
+        {stockInfo.isOutOfStock ? 'Tạm hết hàng' : isFreeGift ? '🎁 Nhận Quà Tri Ân 0đ →' : 'Xem & Đặt ngay →'}
       </div>
     </Link>
   )

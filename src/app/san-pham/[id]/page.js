@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getProduct, getShopByIdOrSlug } from '@/lib/db'
-import { PRODUCT_CAT_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow, getSaleInfo } from '@/lib/constants'
+import { PRODUCT_CAT_MAP, fmtVnd, buildZalo, buildTel, buildMapsDir, isOpenNow, getSaleInfo, getStockInfo } from '@/lib/constants'
 import ReviewSection from '@/components/ReviewSection'
 import QuickOrderModal from '@/components/QuickOrderModal'
 import ReportButton from '@/components/ReportButton'
@@ -44,7 +44,8 @@ export default function ProductDetailPage({ params }) {
   const zalo = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
   const tel  = buildTel(shop?.phone || product.shopPhone)
   const open = isOpenNow(shop?.hours)
-  const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(product)
+  const { finalPrice, strikePrice, discountPct, isOnSale, isFreeGift } = getSaleInfo(product)
+  const stockInfo = getStockInfo(product)
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24 sm:pb-6">
@@ -76,8 +77,20 @@ export default function ProductDetailPage({ params }) {
 
         <div className="md:col-span-7 p-4 sm:p-6 flex flex-col">
           <div className="flex items-center gap-1.5 flex-wrap mb-2">
-            {product.featured && <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cta-gradient text-white">★ Nổi bật</span>}
+            {isFreeGift && (
+              <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-sm">
+                🎁 SẢN PHẨM TẶNG TRI ÂN · 0Đ
+              </span>
+            )}
+            {product.featured && !isFreeGift && <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cta-gradient text-white">★ Nổi bật</span>}
             <span className="text-[10px] font-black px-2 py-0.5 rounded bg-yellow-300 text-pink-950">💯 0đ Phí Sàn</span>
+            {stockInfo.tracked && (
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                stockInfo.isOutOfStock ? 'bg-rose-100 text-rose-700' : stockInfo.isLowStock ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+              }`}>
+                {stockInfo.isOutOfStock ? '⛔ Tạm hết hàng' : stockInfo.isLowStock ? `🔥 Chỉ còn ${stockInfo.count} trong kho` : `📦 Còn ${stockInfo.count} trong kho`}
+              </span>
+            )}
             <span className="text-[11px] font-bold text-zinc-400">{PRODUCT_CAT_MAP[product.category] || '📦 Khác'}</span>
           </div>
 
@@ -90,26 +103,50 @@ export default function ProductDetailPage({ params }) {
             {product.province && product.province !== 'Chưa phân loại' && <><span>|</span><span>📍 {product.province}</span></>}
           </div>
 
-          <div className="bg-gradient-to-r from-pink-50 to-pink-50 border border-pink-100 rounded-2xl p-4 mb-4">
-            <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-2xl sm:text-3xl font-black text-rose-600">{fmtVnd(finalPrice)}</span>
-              {product.unit && finalPrice > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
-              {isOnSale && (
-                <>
-                  <span className="text-sm sm:text-base text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>
-                  <span className="bg-yellow-300 text-rose-600 text-xs font-black px-2 py-0.5 rounded-md">-{discountPct}%</span>
-                </>
-              )}
-            </div>
+          <div className={`rounded-2xl p-4 mb-4 border-2 ${
+            isFreeGift
+              ? 'bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border-amber-300 shadow-sm'
+              : 'bg-gradient-to-r from-pink-50 to-pink-50 border-pink-100'
+          }`}>
+            {isFreeGift ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600">
+                    🎁 0đ · Quà Tặng Tri Ân
+                  </span>
+                  {product.unit && <span className="text-sm font-bold text-amber-800">/ {product.unit}</span>}
+                </div>
+                <p className="text-xs text-amber-900 font-bold">
+                  💝 Sản phẩm gieo duyên / tặng tri ân hoàn toàn miễn phí (0đ) từ nhà hàng chay.
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="text-2xl sm:text-3xl font-black text-rose-600">{fmtVnd(finalPrice)}</span>
+                {product.unit && finalPrice > 0 && <span className="text-sm font-bold text-zinc-500">/ {product.unit}</span>}
+                {isOnSale && (
+                  <>
+                    <span className="text-sm sm:text-base text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>
+                    <span className="bg-yellow-300 text-rose-600 text-xs font-black px-2 py-0.5 rounded-md">-{discountPct}%</span>
+                  </>
+                )}
+              </div>
+            )}
             <p className="text-[11px] text-pink-800 font-semibold mt-1.5">
               💳 Thanh toán Tiền mặt hoặc Chuyển khoản (tự thoả thuận) · Chọn <strong>Nhận tại nhà hàng (0đ)</strong> hoặc <strong>Giao tận nơi (báo giá trước)</strong> khi bấm đặt hàng.
             </p>
           </div>
 
           <div className="mt-auto hidden md:flex gap-2.5">
-            <button onClick={() => setShowOrder(true)}
-              className="flex-1 py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 text-white font-black text-sm shadow-lg shadow-pink-500/25">
-              🛒 Đặt Hàng Ngay
+            <button onClick={() => !stockInfo.isOutOfStock && setShowOrder(true)} disabled={stockInfo.isOutOfStock}
+              className={`flex-1 py-3.5 rounded-xl font-black text-sm shadow-lg transition-all ${
+                stockInfo.isOutOfStock
+                  ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed shadow-none'
+                  : isFreeGift
+                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:opacity-95 text-white shadow-amber-400/30'
+                    : 'bg-cta-gradient hover:opacity-95 text-white shadow-pink-500/25'
+              }`}>
+              {stockInfo.isOutOfStock ? '⛔ Tạm hết hàng' : isFreeGift ? '🎁 Nhận Quà Tri Ân (0đ)' : '🛒 Đặt Hàng Ngay'}
             </button>
             {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-5 py-3.5 rounded-xl bg-pink-50 text-pink-800 font-extrabold text-sm border-2 border-pink-200">💬 Zalo</a>}
             {tel && <a href={tel} className="px-4 py-3.5 rounded-xl bg-zinc-100 text-zinc-800 font-extrabold text-sm">📞 Gọi</a>}
@@ -152,8 +189,15 @@ export default function ProductDetailPage({ params }) {
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-200 px-3 pt-2 pb-safe flex items-center gap-2 shadow-[0_-6px_18px_rgba(131,24,67,0.12)]">
         {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold whitespace-nowrap">💬 Zalo</a>}
         {tel && <a href={tel} className="px-3 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold whitespace-nowrap">📞 Gọi</a>}
-        <button onClick={() => setShowOrder(true)} className="flex-1 py-3 rounded-xl bg-cta-gradient active:scale-[0.99] text-white font-black text-sm shadow-md">
-          🛒 Đặt hàng · {fmtVnd(finalPrice)}
+        <button onClick={() => !stockInfo.isOutOfStock && setShowOrder(true)} disabled={stockInfo.isOutOfStock}
+          className={`flex-1 py-3 rounded-xl font-black text-sm shadow-md ${
+            stockInfo.isOutOfStock
+              ? 'bg-zinc-200 text-zinc-500'
+              : isFreeGift
+                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white'
+                : 'bg-cta-gradient active:scale-[0.99] text-white'
+          }`}>
+          {stockInfo.isOutOfStock ? '⛔ Tạm hết hàng' : isFreeGift ? '🎁 Nhận Quà 0đ' : `🛒 Đặt hàng · ${fmtVnd(finalPrice)}`}
         </button>
       </div>
 

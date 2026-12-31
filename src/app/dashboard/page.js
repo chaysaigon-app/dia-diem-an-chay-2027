@@ -12,7 +12,7 @@ import {
 import {
   PROVINCES, SHOP_TYPES, VEGAN_TYPES, MENU_CATS, ORDER_STATUS, PAYMENT_MAP,
   CANCEL_REASONS_BUYER, CANCEL_REASONS_SELLER, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE,
-  isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel, getSaleInfo,
+  isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel, getSaleInfo, getStockInfo,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 import AddressSelector from '@/components/AddressSelector'
@@ -56,7 +56,8 @@ export default function DashboardPage() {
   const [cancelBusy, setCancelBusy]   = useState(false)
 
   // Inline Edit Price Modal for product
-  const [priceEdit, setPriceEdit]     = useState(null) // { id, name, price }
+  const [priceEdit, setPriceEdit]     = useState(null) // { id, name, price, salePrice, stock }
+  const [prodFilter, setProdFilter]   = useState('all') // all | low | gift
 
   // Personal Account Form (Shopee-style)
   const [accForm, setAccForm]         = useState({ displayName: '', phone: '', zalo: '', avatar: [] })
@@ -305,13 +306,25 @@ export default function DashboardPage() {
 
   async function handleSavePrice(e) {
     e.preventDefault()
-    const p  = parseInt(String(priceEdit.price || 0).replace(/\D/g, '')) || 0
-    const sp = parseInt(String(priceEdit.salePrice || 0).replace(/\D/g, '')) || 0
-    if (p < MIN_PRODUCT_PRICE) return alert(`Giá bán bắt buộc tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)}`)
-    if (sp > 0 && sp < MIN_PRODUCT_PRICE) return alert(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống để tắt giảm giá)`)
-    if (sp >= p) return alert('Giá khuyến mãi phải nhỏ hơn Giá bán thường')
-    await updateProduct(priceEdit.id, { price: p, salePrice: sp })
-    setPriceEdit(null); flash('✅ Đã cập nhật giá bán & khuyến mãi'); loadAll()
+    const rawP = String(priceEdit.price ?? '').replace(/\D/g, '')
+    if (rawP === '') return alert(`Vui lòng nhập giá bán (0đ cho quà tặng tri ân, hoặc từ ${fmtMoney(MIN_PRODUCT_PRICE)} trở lên)`)
+    const p  = parseInt(rawP, 10) || 0
+    const sp = parseInt(String(priceEdit.salePrice || 0).replace(/\D/g, ''), 10) || 0
+    if (p > 0 && p < MIN_PRODUCT_PRICE) return alert(`Giá bán phải là 0đ (quà tặng tri ân) hoặc từ ${fmtMoney(MIN_PRODUCT_PRICE)} trở lên`)
+    if (p > 0 && sp > 0 && sp < MIN_PRODUCT_PRICE) return alert(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống để tắt giảm giá)`)
+    if (p > 0 && sp >= p) return alert('Giá khuyến mãi phải nhỏ hơn Giá bán thường')
+    const rawS = String(priceEdit.stock ?? '').replace(/\D/g, '')
+    const stockVal = rawS === '' ? null : Math.max(0, parseInt(rawS, 10) || 0)
+    await updateProduct(priceEdit.id, { price: p, salePrice: p === 0 ? 0 : sp, stock: stockVal })
+    setPriceEdit(null); flash('✅ Đã cập nhật giá bán & số lượng tồn kho'); loadAll()
+  }
+
+  async function quickAdjustStock(prod, delta) {
+    const cur = typeof prod.stock === 'number' ? prod.stock : 0
+    const next = Math.max(0, cur + delta)
+    await updateProduct(prod.id, { stock: next })
+    setProducts(prev => prev.map(x => x.id === prod.id ? { ...x, stock: next } : x))
+    flash(`📦 Đã cập nhật tồn kho "${prod.name}" → ${next}`)
   }
 
   async function handleBulkImport() {
@@ -405,21 +418,42 @@ export default function DashboardPage() {
       {priceEdit && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPriceEdit(null)}>
           <form onSubmit={handleSavePrice} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
-            <h3 className="font-black text-base text-pink-950">💰 Cập nhật giá &amp; khuyến mãi</h3>
+            <h3 className="font-black text-base text-pink-950">💰 Cập nhật Giá · KM · Tồn kho</h3>
             <p className="text-xs text-zinc-500 line-clamp-1">{priceEdit.name}</p>
+
+            <button type="button"
+              onClick={() => setPriceEdit(p => String(p.price) === '0' ? { ...p, price: '' } : { ...p, price: '0', salePrice: '' })}
+              className={`w-full py-2 px-3 rounded-xl border text-xs font-black transition-all ${
+                String(priceEdit.price) === '0'
+                  ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white border-amber-500 shadow-sm'
+                  : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+              }`}>
+              {String(priceEdit.price) === '0' ? '✓ Đang là Quà Tặng Tri Ân (0đ)' : '🎁 Đặt làm Quà Tặng Tri Ân (0đ)'}
+            </button>
+
             <div>
               <label className="block text-[11px] font-bold text-zinc-500 mb-1">Giá bán thường (VNĐ) *</label>
-              <input type="number" min={MIN_PRODUCT_PRICE} required value={priceEdit.price}
-                onChange={e => setPriceEdit(p => ({ ...p, price: e.target.value }))}
-                placeholder="VD: 65000" className={inp + ' font-bold'} />
+              <input type="number" min="0" required value={priceEdit.price}
+                onChange={e => setPriceEdit(p => ({ ...p, price: e.target.value, ...(e.target.value === '0' ? { salePrice: '' } : {}) }))}
+                placeholder="0 (quà tặng) hoặc 65000" className={inp + ' font-bold'} />
             </div>
             <div>
               <label className="block text-[11px] font-bold text-zinc-500 mb-1">Giá khuyến mãi (để trống = không giảm giá)</label>
-              <input type="number" min="0" value={priceEdit.salePrice}
+              <input type="number" min="0" disabled={String(priceEdit.price) === '0'} value={priceEdit.salePrice}
                 onChange={e => setPriceEdit(p => ({ ...p, salePrice: e.target.value }))}
-                placeholder="VD: 55000 (nhỏ hơn giá bán)" className={inp + ' font-black text-rose-600'} />
+                placeholder={String(priceEdit.price) === '0' ? 'Không áp dụng cho quà 0đ' : 'VD: 55000'} className={inp + ' font-black text-rose-600 disabled:bg-zinc-50'} />
             </div>
-            {Number(priceEdit.salePrice) >= MIN_PRODUCT_PRICE && Number(priceEdit.salePrice) < Number(priceEdit.price) && (
+            <div>
+              <label className="block text-[11px] font-bold text-emerald-800 mb-1">📦 Số lượng hàng tồn kho (để trống = Không giới hạn)</label>
+              <input type="number" min="0" value={priceEdit.stock}
+                onChange={e => setPriceEdit(p => ({ ...p, stock: e.target.value }))}
+                placeholder="VD: 50 (nhập 0 = Hết hàng)" className={inp + ' font-black text-emerald-800'} />
+            </div>
+            {String(priceEdit.price) === '0' ? (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-900">
+                🎁 Sản phẩm 0đ sẽ tự động tô màu nổi bật làm Quà Tặng Tri Ân trên sàn.
+              </div>
+            ) : Number(priceEdit.salePrice) >= MIN_PRODUCT_PRICE && Number(priceEdit.salePrice) < Number(priceEdit.price) ? (
               <div className="bg-pink-50 rounded-xl px-3 py-2 text-xs flex items-center gap-2">
                 <span className="font-black text-rose-600">{fmtMoney(priceEdit.salePrice)}</span>
                 <span className="text-zinc-400 line-through">{fmtMoney(priceEdit.price)}</span>
@@ -427,9 +461,9 @@ export default function DashboardPage() {
                   -{Math.round((1 - Number(priceEdit.salePrice) / Number(priceEdit.price)) * 100)}%
                 </span>
               </div>
-            )}
+            ) : null}
             <div className="flex gap-2 pt-1">
-              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-xs">Lưu giá</button>
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-xs">Lưu thay đổi</button>
               <button type="button" onClick={() => setPriceEdit(null)} className="px-4 py-2.5 rounded-xl bg-zinc-100 font-bold text-xs">Huỷ</button>
             </div>
           </form>
@@ -539,7 +573,7 @@ export default function DashboardPage() {
         {[
           ['buying',   `🛍️ Đơn mua & Lịch sử (${buyOrders.length})`],
           ['selling',  `📦 Đơn bán & Doanh thu (${sellOrders.length})`],
-          ['products', `🛒 Sản phẩm (${products.length})`],
+          ['products', `🛒 Sản phẩm & Kho (${products.length})`],
           ['articles', `🌿 Bài viết (${myArticles.length})`],
           ['shop',     '🏪 Hồ sơ Nhà hàng'],
           ['account',  '👤 Tài khoản của tôi'],
@@ -809,11 +843,51 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ════════ TAB 3: SẢN PHẨM & IMPORT ════════ */}
-      {tab === 'products' && (
+      {/* ════════ TAB 3: SẢN PHẨM & QUẢN LÝ TỒN KHO ════════ */}
+      {tab === 'products' && (() => {
+        const lowCount  = products.filter(p => getStockInfo(p).isLowStock).length
+        const outCount  = products.filter(p => getStockInfo(p).isOutOfStock).length
+        const giftCount = products.filter(p => getSaleInfo(p).isFreeGift).length
+        const filteredProds = products.filter(p => {
+          if (prodFilter === 'low') return getStockInfo(p).isLowStock || getStockInfo(p).isOutOfStock
+          if (prodFilter === 'gift') return getSaleInfo(p).isFreeGift
+          return true
+        })
+        return (
         <div className="space-y-3">
+          {/* Thống kê kho hàng nhanh */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className="bg-white rounded-2xl border border-pink-100 p-3 shadow-sm">
+              <p className="text-xl font-black text-pink-800">{products.length}</p>
+              <p className="text-[11px] font-bold text-zinc-500">Tổng sản phẩm</p>
+            </div>
+            <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-3 shadow-sm">
+              <p className="text-xl font-black text-amber-700">{lowCount}</p>
+              <p className="text-[11px] font-bold text-amber-800">⚠️ Sắp hết (≤5)</p>
+            </div>
+            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3 shadow-sm">
+              <p className="text-xl font-black text-rose-700">{outCount}</p>
+              <p className="text-[11px] font-bold text-rose-700">⛔ Hết hàng (0)</p>
+            </div>
+            <div className="bg-gradient-to-br from-amber-50 to-rose-50 rounded-2xl border border-amber-300 p-3 shadow-sm">
+              <p className="text-xl font-black text-orange-600">{giftCount}</p>
+              <p className="text-[11px] font-bold text-amber-900">🎁 Quà tặng 0đ</p>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <p className="text-xs text-zinc-500">Mọi sản phẩm bắt buộc có giá bán (tối thiểu {fmtMoney(MIN_PRODUCT_PRICE)}).</p>
+            <div className="flex gap-1.5 flex-wrap">
+              {[
+                ['all',  `Tất cả (${products.length})`],
+                ['low',  `📦 Sắp hết / Hết (${lowCount + outCount})`],
+                ['gift', `🎁 Tặng tri ân 0đ (${giftCount})`],
+              ].map(([k, l]) => (
+                <button key={k} onClick={() => setProdFilter(k)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-extrabold ${prodFilter === k ? 'bg-pink-700 text-white' : 'bg-white border border-pink-100 text-zinc-600'}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
               <button onClick={() => setShowImport(v => !v)} className="px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-pink-800 text-xs font-extrabold">
                 📥 {showImport ? 'Đóng Import' : 'Import Excel/JSON'}
@@ -834,10 +908,10 @@ export default function DashboardPage() {
 
           {showImport && (
             <div className="bg-white rounded-2xl border border-pink-200 p-4 space-y-3">
-              <p className="font-black text-sm text-pink-950">📥 Import hàng loạt (JSON / CSV / Excel — BẮT BUỘC có cột price ≥ 1000)</p>
+              <p className="font-black text-sm text-pink-950">📥 Import hàng loạt (JSON / CSV / Excel — hỗ trợ price = 0đ quà tặng &amp; cột stock tồn kho)</p>
               <input type="file" accept=".json,.csv,.xlsx,.xls" onChange={e => setBulkFile(e.target.files?.[0] || null)} className="text-xs" />
               <textarea value={bulkText} onChange={e => setBulkText(e.target.value)} rows={5}
-                placeholder={'[{"name":"Phở chay đặc biệt","price":65000,"salePrice":55000,"category":"food","unit":"tô"}]'}
+                placeholder={'[{"name":"Phở chay đặc biệt","price":65000,"salePrice":55000,"stock":30,"category":"food","unit":"tô"}]'}
                 className={inp + ' font-mono text-xs'} />
               {bulkRes && <p className="text-xs font-bold text-pink-800 bg-pink-50 p-3 rounded-xl">{bulkRes}</p>}
               <button onClick={handleBulkImport} disabled={bulkBusy || (!bulkFile && !bulkText.trim())}
@@ -847,37 +921,74 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {products.length === 0 ? (
+          {filteredProds.length === 0 ? (
             <div className="bg-white rounded-2xl p-10 text-center text-zinc-400 text-sm border border-pink-100">
-              Chưa có sản phẩm. <Link href="/dang-bai" className="text-pink-700 font-bold underline">Đăng miễn phí ngay →</Link>
+              {products.length === 0 ? <>Chưa có sản phẩm. <Link href="/dang-bai" className="text-pink-700 font-bold underline">Đăng miễn phí ngay →</Link></> : 'Không có sản phẩm nào trong bộ lọc này.'}
             </div>
-          ) : products.map(p => {
-            const { finalPrice, strikePrice, discountPct, isOnSale } = getSaleInfo(p)
+          ) : filteredProds.map(p => {
+            const { finalPrice, strikePrice, discountPct, isOnSale, isFreeGift } = getSaleInfo(p)
+            const st = getStockInfo(p)
             return (
-            <div key={p.id} className="bg-white rounded-2xl border border-pink-100 p-3 flex items-center gap-3">
-              <div className="w-14 h-14 rounded-xl bg-pink-50 overflow-hidden flex-shrink-0 flex items-center justify-center">
-                {p.images?.[0] ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" /> : '🪷'}
-              </div>
-              <div className="flex-1 min-w-0">
-                <Link href={`/san-pham/${p.id}`} className="font-bold text-sm text-zinc-900 hover:text-pink-700 line-clamp-1">{p.name}</Link>
-                <div className="flex items-center gap-1.5 text-xs mt-0.5 flex-wrap">
-                  <span className="font-black text-rose-600">{fmtVnd(finalPrice)}</span>
-                  {isOnSale && <span className="text-[11px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
-                  {isOnSale && <span className="text-[10px] bg-yellow-300 text-rose-600 font-black px-1.5 py-0.5 rounded">-{discountPct}%</span>}
-                  <span className="text-zinc-400">· Bán {p.soldCount || 0}</span>
-                  <span className="text-[10px] bg-pink-50 text-pink-700 font-bold px-1.5 py-0.5 rounded">{p.status}</span>
+            <div key={p.id} className={`rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
+              isFreeGift ? 'bg-gradient-to-r from-amber-50/90 to-rose-50/60 border-2 border-amber-300' : 'bg-white border border-pink-100'
+            }`}>
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="w-14 h-14 rounded-xl bg-pink-50 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                  {p.images?.[0] ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" /> : '🪷'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Link href={`/san-pham/${p.id}`} className="font-bold text-sm text-zinc-900 hover:text-pink-700 line-clamp-1">{p.name}</Link>
+                    {isFreeGift && <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-500 to-rose-500 text-white">🎁 TẶNG TRI ÂN · 0Đ</span>}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs mt-0.5 flex-wrap">
+                    {isFreeGift ? (
+                      <span className="font-black text-amber-700">0đ (Miễn phí)</span>
+                    ) : (
+                      <>
+                        <span className="font-black text-rose-600">{fmtVnd(finalPrice)}</span>
+                        {isOnSale && <span className="text-[11px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
+                        {isOnSale && <span className="text-[10px] bg-yellow-300 text-rose-600 font-black px-1.5 py-0.5 rounded">-{discountPct}%</span>}
+                      </>
+                    )}
+                    <span className="text-zinc-400">· Bán {p.soldCount || 0}</span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${p.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-600'}`}>{p.status === 'active' ? 'Đang bán' : 'Đang ẩn'}</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex gap-1.5 flex-wrap justify-end">
-                <button onClick={() => setPriceEdit({ id: p.id, name: p.name, price: p.price || '', salePrice: p.salePrice || '' })} className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Sửa giá / KM</button>
-                <button onClick={() => updateProduct(p.id, { status: p.status === 'paused' ? 'active' : 'paused' }).then(loadAll)} className="px-2.5 py-1.5 rounded-lg bg-pink-50 text-pink-700 text-xs font-bold">{p.status === 'paused' ? 'Hiện' : 'Ẩn'}</button>
-                <button onClick={() => confirm(`Xoá "${p.name}"?`) && deleteProduct(p.id).then(loadAll)} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Xoá</button>
+
+              {/* Bộ tăng/giảm tồn kho nhanh 1 chạm + nút sửa */}
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap border-t sm:border-t-0 border-pink-100 pt-2 sm:pt-0">
+                <div className={`inline-flex items-center gap-1 rounded-xl border px-1.5 py-1 text-xs font-extrabold ${
+                  st.isOutOfStock ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : st.isLowStock ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}>
+                  <button type="button" onClick={() => quickAdjustStock(p, -1)} title="Giảm 1"
+                    className="w-6 h-6 rounded-lg bg-white border border-black/10 font-black hover:bg-zinc-50">−</button>
+                  <button type="button"
+                    onClick={() => setPriceEdit({ id: p.id, name: p.name, price: p.price ?? '', salePrice: p.salePrice || '', stock: p.stock ?? '' })}
+                    className="px-1.5 text-[11px] whitespace-nowrap">
+                    📦 {st.tracked ? (st.isOutOfStock ? 'Hết (0)' : `Kho: ${st.count}`) : 'Kho: ∞'}
+                  </button>
+                  <button type="button" onClick={() => quickAdjustStock(p, 1)} title="Tăng 1"
+                    className="w-6 h-6 rounded-lg bg-white border border-black/10 font-black hover:bg-zinc-50">+</button>
+                </div>
+
+                <div className="flex gap-1.5">
+                  <button onClick={() => setPriceEdit({ id: p.id, name: p.name, price: p.price ?? '', salePrice: p.salePrice || '', stock: p.stock ?? '' })}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-bold">Giá / Kho</button>
+                  <button onClick={() => updateProduct(p.id, { status: p.status === 'paused' ? 'active' : 'paused' }).then(loadAll)}
+                    className="px-2.5 py-1.5 rounded-lg bg-pink-50 text-pink-700 text-xs font-bold">{p.status === 'paused' ? 'Hiện' : 'Ẩn'}</button>
+                  <button onClick={() => confirm(`Xoá "${p.name}"?`) && deleteProduct(p.id).then(loadAll)}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Xoá</button>
+                </div>
               </div>
             </div>
           )})}
         </div>
-      )}
-
+        )
+      })()}
 
       {/* ════════ TAB BÀI VIẾT ĂN CHAY SỐNG KHOẺ CỦA TÔI ════════ */}
       {tab === 'articles' && (
