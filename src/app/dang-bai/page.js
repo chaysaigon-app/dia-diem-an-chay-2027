@@ -2,10 +2,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
-import { getMyShop, countSellerProducts, createProduct, saveShopProfile } from '@/lib/db'
+import { getMyShop, countSellerProducts, createProduct, saveShopProfile, getAdminContact } from '@/lib/db'
 import {
   PROVINCES, PRODUCT_CATS, SHIPPING_METHODS, SHOP_TYPES, VEGAN_TYPES, MENU_CATS,
-  FREE_PRODUCT_LIMIT, PLATFORM_DISCLAIMER, isUserVip,
+  FREE_PRODUCT_LIMIT, PLATFORM_DISCLAIMER, isUserVip, buildZalo, buildTel,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
@@ -14,12 +14,14 @@ const lbl = 'block text-xs font-bold text-zinc-600 uppercase mb-1'
 
 export default function DangBaiPage() {
   const { user, profile, loading } = useAuth()
-  const [tab, setTab]       = useState('product')
-  const [shop, setShop]     = useState(null)
-  const [prodCount, setCnt] = useState(0)
-  const [saving, setSaving] = useState(false)
-  const [err, setErr]       = useState('')
-  const [done, setDone]     = useState(null)
+  const [tab, setTab]           = useState('product')
+  const [shop, setShop]         = useState(null)
+  const [prodCount, setCnt]     = useState(0)
+  const [adminCt, setAdminCt]   = useState({ zaloAdmin: '', phoneAdmin: '' })
+  const [showVipModal, setPop]  = useState(false)
+  const [saving, setSaving]     = useState(false)
+  const [err, setErr]           = useState('')
+  const [done, setDone]         = useState(null)
 
   const vip = isUserVip(profile)
   const reachedLimit = !vip && prodCount >= FREE_PRODUCT_LIMIT
@@ -46,18 +48,20 @@ export default function DangBaiPage() {
     Promise.all([
       getMyShop(user.uid).catch(() => null),
       countSellerProducts(user.uid).catch(() => 0),
-    ]).then(([s, cnt]) => {
-      setShop(s); setCnt(cnt)
+      getAdminContact().catch(() => ({ zaloAdmin: '', phoneAdmin: '' })),
+    ]).then(([s, cnt, ct]) => {
+      setShop(s); setCnt(cnt); setAdminCt(ct)
+      if (!isUserVip(profile) && cnt >= FREE_PRODUCT_LIMIT) setPop(true)
       if (s) setPForm(p => ({ ...p, province: p.province || s.province || '', shopPhone: p.shopPhone || s.phone || '' }))
     })
-  }, [user])
+  }, [user, profile])
 
   if (loading) return <div className="p-10 text-center text-zinc-400">⏳ Đang tải...</div>
   if (!user) return (
     <div className="max-w-md mx-auto p-6 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-3">
-      <div className="text-4xl">🔒</div>
-      <h1 className="font-black text-lg text-purple-950">Đăng nhập để đăng bán</h1>
-      <p className="text-sm text-zinc-500">Mỗi thành viên được đăng miễn phí tối đa {FREE_PRODUCT_LIMIT} sản phẩm chay — 0đ hoa hồng.</p>
+      <div className="text-4xl">💯</div>
+      <h1 className="font-black text-lg text-purple-950">Đăng nhập để bán hàng miễn phí</h1>
+      <p className="text-sm text-zinc-500">Không thu phí sàn · Không hoa hồng · Mở gian hàng nhà hàng chay hoàn toàn miễn phí.</p>
       <Link href="/dang-nhap" className="inline-block bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-full">Đăng nhập ngay</Link>
     </div>
   )
@@ -72,7 +76,7 @@ export default function DangBaiPage() {
 
   async function submitProduct(e) {
     e.preventDefault(); setErr('')
-    if (reachedLimit) return setErr(`Bạn đã đạt giới hạn ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí. Vui lòng đăng ký VIP để đăng thêm.`)
+    if (reachedLimit) { setPop(true); return }
     if (!pForm.name.trim()) return setErr('Vui lòng nhập tên sản phẩm')
     if (!pForm.images.length) return setErr('Vui lòng thêm ít nhất 1 ảnh sản phẩm')
     if (!pForm.province) return setErr('Vui lòng chọn tỉnh / thành phố')
@@ -85,7 +89,10 @@ export default function DangBaiPage() {
       }, true, vip)
       setCnt(c => c + 1)
       setDone({ href: `/san-pham/${id}`, title: 'Đăng sản phẩm chay thành công!' })
-    } catch (ex) { setErr(ex.message) }
+    } catch (ex) {
+      if (ex.message?.includes('tối đa')) setPop(true)
+      else setErr(ex.message)
+    }
     setSaving(false)
   }
 
@@ -101,27 +108,62 @@ export default function DangBaiPage() {
     setSaving(false)
   }
 
+  const zaloHref = adminCt.zaloAdmin?.startsWith('http') ? adminCt.zaloAdmin : buildZalo(adminCt.zaloAdmin || adminCt.phoneAdmin)
+  const telHref  = buildTel(adminCt.phoneAdmin || adminCt.zaloAdmin)
+
   if (done) return (
     <div className="max-w-md mx-auto p-8 mt-8 bg-white rounded-3xl border border-purple-100 text-center space-y-4">
       <div className="text-5xl">🎉</div>
       <h2 className="font-black text-xl text-purple-700">{done.title}</h2>
       <div className="flex flex-col gap-2">
         <Link href={done.href} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm">Xem ngay →</Link>
-        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-bold text-sm">Đăng thêm</button>
+        <button onClick={() => setDone(null)} className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-bold text-sm">Đăng thêm sản phẩm</button>
       </div>
     </div>
   )
 
   return (
     <div className="max-w-2xl mx-auto px-3 sm:px-4 py-5 space-y-4">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-purple-950">➕ Đăng Bán Trên Chợ Chay</h1>
-          <p className="text-xs text-zinc-500">Web không thu phí giao dịch — đăng miễn phí tối đa {FREE_PRODUCT_LIMIT} sản phẩm</p>
+      {/* POPUP CHỈ NỔI LÊN KHI ĐĂNG ĐỦ 10 SẢN PHẨM -> BẤM LIÊN HỆ ADMIN */}
+      {showVipModal && reachedLimit && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPop(false)}>
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="text-5xl">⭐</div>
+            <h2 className="font-black text-xl text-purple-950">Bạn đã đăng đủ {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
+            <p className="text-sm text-zinc-600 leading-relaxed">
+              Nhà hàng của bạn có nhiều hơn {FREE_PRODUCT_LIMIT} sản phẩm? Hãy <strong>liên hệ trực tiếp Admin</strong> để kích hoạt tài khoản VIP đăng không giới hạn (vẫn <strong>0đ hoa hồng</strong> giao dịch).
+            </p>
+            <div className="flex flex-col gap-2 pt-1">
+              {zaloHref && (
+                <a href={zaloHref} target="_blank" rel="noreferrer"
+                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow">
+                  💬 Nhắn Zalo Liên Hệ Admin Ngay
+                </a>
+              )}
+              {telHref && (
+                <a href={telHref}
+                  className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+                  📞 Gọi Admin: {adminCt.phoneAdmin}
+                </a>
+              )}
+              <Link href="/nang-cap-vip"
+                className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-xs border border-purple-200">
+                📝 Hoặc gửi thông tin yêu cầu mở rộng cho Admin
+              </Link>
+              <button onClick={() => setPop(false)} className="w-full py-2 text-xs text-zinc-400 font-bold">
+                Đóng lại
+              </button>
+            </div>
+          </div>
         </div>
-        <span className={`text-xs font-black px-3 py-1.5 rounded-full ${vip ? 'bg-yellow-300 text-purple-950' : reachedLimit ? 'bg-rose-100 text-rose-700' : 'bg-purple-100 text-purple-800'}`}>
-          {vip ? '⭐ Tài khoản VIP · Không giới hạn' : `📦 Đã đăng: ${prodCount} / ${FREE_PRODUCT_LIMIT} SP miễn phí`}
+      )}
+
+      <div>
+        <span className="inline-block bg-yellow-300 text-purple-950 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full mb-1.5">
+          💯 0đ Phí Sàn · 0đ Hoa Hồng
         </span>
+        <h1 className="text-xl sm:text-2xl font-black text-purple-950">➕ Đăng Bán Miễn Phí Trên Chợ Chay</h1>
+        <p className="text-xs text-zinc-500">Bán trực tiếp tới khách hàng, tự thoả thuận thanh toán &amp; báo phí giao hàng</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl border border-purple-100">
@@ -140,16 +182,27 @@ export default function DangBaiPage() {
         reachedLimit ? (
           <div className="bg-white rounded-3xl border-2 border-purple-300 p-6 sm:p-8 text-center space-y-4 shadow-sm">
             <div className="text-5xl">⭐</div>
-            <h2 className="font-black text-xl text-purple-950">Bạn đã đăng đủ {FREE_PRODUCT_LIMIT} / {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
+            <h2 className="font-black text-xl text-purple-950">Gian hàng đã đăng {prodCount}/{FREE_PRODUCT_LIMIT} sản phẩm miễn phí</h2>
             <p className="text-sm text-zinc-600 max-w-md mx-auto leading-relaxed">
-              Để đăng trên {FREE_PRODUCT_LIMIT} sản phẩm không giới hạn số lượng, vui lòng đăng ký nâng cấp <strong>Thành viên VIP</strong>. Bạn cũng có thể xoá bớt sản phẩm cũ trong Kênh người bán.
+              Để đăng nhiều hơn {FREE_PRODUCT_LIMIT} sản phẩm, vui lòng bấm nút bên dưới để <strong>liên hệ Admin</strong> mở gói VIP (hoặc xoá bớt sản phẩm cũ trong Kênh Nhà Hàng).
             </p>
             <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
-              <Link href="/nang-cap-vip" className="px-6 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
-                ⭐ Đăng ký VIP (Không giới hạn SP) →
-              </Link>
+              {zaloHref ? (
+                <a href={zaloHref} target="_blank" rel="noreferrer" className="px-6 py-3 rounded-xl bg-blue-600 text-white font-black text-sm shadow">
+                  💬 Liên hệ Admin (Zalo)
+                </a>
+              ) : (
+                <Link href="/nang-cap-vip" className="px-6 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+                  💬 Liên hệ Admin mở thêm sản phẩm
+                </Link>
+              )}
+              {telHref && (
+                <a href={telHref} className="px-5 py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+                  📞 Gọi Admin
+                </a>
+              )}
               <Link href="/dashboard?tab=products" className="px-5 py-3 rounded-xl bg-purple-50 text-purple-800 font-extrabold text-sm">
-                Quản lý {prodCount} sản phẩm cũ
+                Quản lý {prodCount} SP cũ
               </Link>
             </div>
           </div>
@@ -157,7 +210,7 @@ export default function DangBaiPage() {
           <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
             {!shop && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-center justify-between gap-2">
-                <span>💡 Mẹo: Tạo hồ sơ Nhà hàng / Shop để khách xem địa chỉ ghé lấy miễn phí &amp; số TK chuyển khoản.</span>
+                <span>💡 Mẹo: Tạo hồ sơ Nhà hàng để khách xem địa chỉ ghé lấy miễn phí &amp; số TK chuyển khoản.</span>
                 <button type="button" onClick={() => setTab('shop')} className="font-black text-purple-700 underline flex-shrink-0">Tạo ngay →</button>
               </div>
             )}
@@ -191,7 +244,6 @@ export default function DangBaiPage() {
               <div><label className={lbl}>Đơn vị</label><input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="phần, gói, hộp" className={inp} /></div>
             </div>
 
-            {/* 2 Hình thức giao nhận */}
             <div className="bg-purple-50/60 border border-purple-100 rounded-2xl p-3.5 space-y-2.5">
               <label className={lbl + ' text-purple-900'}>🚚 Hình thức giao nhận hỗ trợ *</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -219,18 +271,18 @@ export default function DangBaiPage() {
             </div>
 
             <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-[11px] text-zinc-600 leading-relaxed">
-              ⚖️ <strong>Cam kết người bán:</strong> {PLATFORM_DISCLAIMER.short}{' '}
+              ⚖️ <strong>Cam kết:</strong> {PLATFORM_DISCLAIMER.short}{' '}
               <Link href="/quy-dinh" className="text-purple-700 font-bold underline">Xem quy định</Link>
             </div>
 
             <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 disabled:opacity-40 text-white font-black text-sm shadow-md">
-              {saving ? '⏳ Đang đăng...' : '🛍️ Đăng Sản Phẩm Lên Sàn'}
+              {saving ? '⏳ Đang đăng...' : '🛍️ Đăng Sản Phẩm Miễn Phí'}
             </button>
           </form>
         )
       )}
 
-      {/* TAB 2: SHOP / RESTAURANT */}
+      {/* TAB 2: SHOP */}
       {tab === 'shop' && (
         <form onSubmit={submitShop} className="bg-white rounded-2xl border border-purple-100 p-4 sm:p-5 space-y-4 shadow-sm">
           <ImagePicker value={sForm.images} onChange={v => setSForm(p => ({ ...p, images: v }))} max={1} folder="shops" label="Logo / Ảnh Nhà hàng - Shop" />
@@ -262,7 +314,7 @@ export default function DangBaiPage() {
           <textarea value={sForm.bio} onChange={e => setSForm(p => ({ ...p, bio: e.target.value }))} rows={3} placeholder="Giới thiệu nhà hàng..." className={inp + ' resize-none'} />
 
           <button type="submit" disabled={saving} className="w-full py-3.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow-md">
-            {saving ? '⏳ Đang lưu...' : '🏪 Lưu Hồ Sơ Nhà Hàng / Shop'}
+            {saving ? '⏳ Đang lưu...' : '🏪 Lưu Hồ Sơ Nhà Hàng Miễn Phí'}
           </button>
         </form>
       )}

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { listProducts, listShops, listArticles } from '@/lib/db'
-import { PRODUCT_CATS, FREE_PRODUCT_LIMIT } from '@/lib/constants'
+import { PRODUCT_CATS } from '@/lib/constants'
 import { ProductCard, ShopCard, ArticleCard } from '@/components/Cards'
 
 const QUICK_TILES = [
@@ -14,6 +14,13 @@ const QUICK_TILES = [
   { href: '/san-pham?cat=dry',           icon: '🫘', label: 'Đồ Khô & Hạt',  bg: 'from-amber-500 to-orange-500' },
   { href: '/gian-hang',                  icon: '🍽️', label: 'Nhà Hàng Chay', bg: 'from-violet-500 to-purple-700' },
   { href: '/tin-tuc',                    icon: '🥗', label: 'Dinh Dưỡng',    bg: 'from-sky-500 to-indigo-600' },
+]
+
+const ZERO_FEE_PILLARS = [
+  { icon: '💯', title: 'KHÔNG THU PHÍ SÀN',  sub: 'Mua bán miễn phí 100% cả hai phía' },
+  { icon: '🤝', title: '0Đ HOA HỒNG',        sub: 'Nhà hàng giữ trọn 100% tiền bán' },
+  { icon: '🏪', title: 'TẠI NHÀ HÀNG 0Đ',    sub: 'Đặt trước ghé lấy không phí ship' },
+  { icon: '💬', title: 'BÁO GIÁ SHIP TRƯỚC', sub: 'Giao tận nơi đồng ý giá mới giao' },
 ]
 
 const TOP_CITIES = ['TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng', 'Huế', 'Cần Thơ', 'Lâm Đồng']
@@ -46,57 +53,72 @@ export default function HomePage() {
   }, [cat, shipFilter])
 
   return (
-    <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-3 sm:py-5 space-y-5 sm:space-y-6">
-      {/* 1. Banner Grid 8/4 */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-        <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-mall-gradient text-white p-5 sm:p-8 flex flex-col justify-between min-h-[210px] sm:min-h-[250px] shadow-md">
-          <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-fuchsia-400/25 blur-2xl pointer-events-none" />
-          <div className="absolute right-10 -bottom-16 w-44 h-44 rounded-full bg-yellow-300/20 blur-2xl pointer-events-none" />
+    <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-3 sm:py-5 space-y-4 sm:space-y-5">
 
-          <div className="relative z-10 max-w-lg">
-            <span className="inline-flex items-center gap-1.5 bg-yellow-400 text-purple-950 text-[10px] sm:text-xs font-black uppercase px-2.5 py-1 rounded-full mb-3 shadow">
-              🪷 Sàn Sản Phẩm Chay 0đ Phí Giao Dịch
+      {/* 1. Banner Grid 8/4 — BOLD ZERO-FEE MARKETPLACE ADVERTISING */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+        <div className="lg:col-span-8 relative rounded-2xl overflow-hidden bg-mall-gradient text-white p-5 sm:p-8 flex flex-col justify-between min-h-[220px] sm:min-h-[260px] shadow-md">
+          <div className="absolute -right-12 -top-12 w-60 h-60 rounded-full bg-fuchsia-400/25 blur-2xl pointer-events-none" />
+          <div className="absolute right-10 -bottom-16 w-48 h-48 rounded-full bg-yellow-300/25 blur-2xl pointer-events-none" />
+
+          <div className="relative z-10 max-w-xl">
+            <span className="inline-flex items-center gap-1.5 bg-yellow-400 text-purple-950 text-[10px] sm:text-xs font-black uppercase px-3 py-1 rounded-full mb-3 shadow">
+              🎉 KHÔNG THU PHÍ · MUA BÁN MIỄN PHÍ 100%
             </span>
             <h1 className="text-2xl sm:text-4xl font-black leading-tight tracking-tight">
-              Đặt Đồ Chay Trực Tiếp <span className="text-yellow-300">Tại Nhà Hàng</span>
+              Sàn Đồ Chay <span className="text-yellow-300">Không Hoa Hồng</span><br className="hidden sm:block" /> Mua Bán Miễn Phí Trực Tiếp
             </h1>
-            <p className="text-xs sm:text-sm text-purple-100/90 mt-2 leading-relaxed">
-              Nhận tại nhà hàng miễn phí hoặc Giao tận nơi — nhà hàng gọi báo phí ship để bạn xác nhận trước khi chuẩn bị &amp; giao hàng.
+            <p className="text-xs sm:text-sm text-purple-100/95 mt-2.5 leading-relaxed">
+              Không thu phí người mua, không chiết khấu nhà hàng. Mua đúng giá gốc tại quán — nhận tại nhà hàng <strong>0đ</strong> hoặc giao tận nơi <strong>báo phí ship trước</strong>.
             </p>
           </div>
 
-          <div className="relative z-10 flex flex-wrap gap-2 mt-5">
+          <div className="relative z-10 flex flex-wrap gap-2.5 mt-5">
             <Link href="/san-pham" className="bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow">
-              🛍️ Mua Sắm Ngay
+              🛍️ Mua Sắm Giá Gốc
             </Link>
-            <Link href="/dang-bai" className="bg-white/15 hover:bg-white/25 backdrop-blur border border-white/30 text-white font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl">
-              + Đăng {FREE_PRODUCT_LIMIT} SP Miễn Phí
+            <Link href="/dang-bai" className="bg-white text-purple-900 hover:bg-purple-50 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow">
+              + Mở Shop Bán Miễn Phí
             </Link>
           </div>
         </div>
 
+        {/* 2 Side Zero-Fee Promo Cards (NO VIP!) */}
         <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-2.5">
           <Link href="/dang-bai"
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-fuchsia-600 to-rose-500 text-white flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-            <span className="text-[10px] font-black uppercase bg-white/20 px-2 py-0.5 rounded-full w-fit">🏪 Nhà Hàng / Người Bán</span>
+            <span className="text-[10px] font-black uppercase bg-yellow-300 text-purple-950 px-2.5 py-0.5 rounded-full w-fit">💯 0Đ PHÍ SÀN</span>
             <div className="mt-2">
-              <p className="font-black text-sm sm:text-base leading-snug">Đăng Tới {FREE_PRODUCT_LIMIT} Sản Phẩm Free</p>
-              <p className="text-[11px] text-pink-100 mt-0.5">0đ hoa hồng · Báo phí ship trực tiếp cho khách →</p>
+              <p className="font-black text-sm sm:text-lg leading-snug">Bán Hàng Chay Miễn Phí</p>
+              <p className="text-[11px] text-pink-100 mt-1">0% hoa hồng · Không giữ tiền hộ · Khách thanh toán thẳng cho quán →</p>
             </div>
           </Link>
 
-          <Link href="/nang-cap-vip"
+          <Link href="/gian-hang"
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-700 to-purple-800 text-white flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-            <span className="text-[10px] font-black uppercase bg-yellow-400 text-purple-950 px-2 py-0.5 rounded-full w-fit">⭐ VIP Member Web</span>
+            <span className="text-[10px] font-black uppercase bg-white/20 text-white px-2.5 py-0.5 rounded-full w-fit">🚚 GIAO NHẬN RÕ RÀNG</span>
             <div className="mt-2">
-              <p className="font-black text-sm sm:text-base leading-snug">Đăng Trên {FREE_PRODUCT_LIMIT} Sản Phẩm Không Giới Hạn</p>
-              <p className="text-[11px] text-purple-100 mt-0.5">Dành cho Nhà hàng nhiều món · Vẫn 0đ hoa hồng →</p>
+              <p className="font-black text-sm sm:text-lg leading-snug">Tại Quán 0đ · Giao Tận Nơi</p>
+              <p className="text-[11px] text-purple-100 mt-1">Nhà hàng gọi báo phí giao hàng để bạn đồng ý trước khi giao →</p>
             </div>
           </Link>
         </div>
       </section>
 
-      {/* 2. 8 Quick Icons */}
+      {/* 2. ZERO-FEE COMMITMENT BAR */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {ZERO_FEE_PILLARS.map(item => (
+          <div key={item.title} className="bg-white rounded-xl border border-purple-100 px-3 py-2.5 flex items-center gap-2.5 shadow-sm">
+            <span className="w-9 h-9 rounded-xl bg-purple-50 text-xl flex items-center justify-center flex-shrink-0">{item.icon}</span>
+            <div className="min-w-0">
+              <p className="font-black text-[11px] sm:text-xs text-purple-950 truncate">{item.title}</p>
+              <p className="text-[10px] sm:text-[11px] text-zinc-500 line-clamp-1">{item.sub}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* 3. 8 Quick Icons */}
       <section className="bg-white rounded-2xl border border-purple-100 p-3 sm:p-4 shadow-sm">
         <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3">
           {QUICK_TILES.map(t => (
@@ -110,13 +132,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. Featured Products */}
+      {/* 4. Featured Products */}
       {featured.length > 0 && (
         <section className="bg-white rounded-2xl border border-purple-100 overflow-hidden shadow-sm">
           <div className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-rose-500 px-4 py-3 flex items-center justify-between text-white">
             <div className="flex items-center gap-2">
-              <span className="text-lg">⚡</span>
+              <span className="text-lg">🔥</span>
               <h2 className="font-black text-sm sm:text-base tracking-wide uppercase">Sản Phẩm Chay Nổi Bật</h2>
+              <span className="hidden sm:inline-block bg-yellow-300 text-purple-950 text-[10px] font-black px-2 py-0.5 rounded-full">GIÁ GỐC TẠI QUÁN</span>
             </div>
             <Link href="/san-pham" className="text-xs font-extrabold text-yellow-200 hover:text-white">Xem tất cả →</Link>
           </div>
@@ -126,17 +149,13 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 4. Sản Phẩm Chay Hôm Nay */}
+      {/* 5. Sản Phẩm Chay Hôm Nay */}
       <section className="space-y-3">
         <div className="bg-white rounded-2xl border border-purple-100 shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b-2 border-purple-600 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-black text-sm sm:text-base text-purple-800 uppercase tracking-wide">🛍️ Sản Phẩm Chay Hôm Nay</h2>
             <div className="flex gap-1.5">
-              {[
-                ['', 'Tất cả'],
-                ['delivery', '🚚 Giao tận nơi'],
-                ['pickup', '🏪 Tại quán (0đ)'],
-              ].map(([k, l]) => (
+              {[['', 'Tất cả'], ['delivery', '🚚 Giao tận nơi'], ['pickup', '🏪 Tại quán (0đ)']].map(([k, l]) => (
                 <button key={k} onClick={() => setShip(k)}
                   className={`px-3 py-1 rounded-full text-xs font-extrabold transition-colors ${shipFilter === k ? 'bg-purple-700 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100'}`}>
                   {l}
@@ -165,9 +184,9 @@ export default function HomePage() {
         ) : products.length === 0 ? (
           <div className="bg-white rounded-2xl p-10 text-center border border-purple-100">
             <p className="text-4xl mb-2">🪷</p>
-            <p className="text-sm font-bold text-zinc-600 mb-3">Chưa có sản phẩm phù hợp bộ lọc này</p>
+            <p className="text-sm font-bold text-zinc-600 mb-3">Chưa có sản phẩm nào — hãy là nhà hàng đầu tiên đăng bán miễn phí!</p>
             <Link href="/dang-bai" className="inline-block bg-cta-gradient text-white text-xs font-black px-5 py-2.5 rounded-xl">
-              + Đăng sản phẩm đầu tiên
+              + Đăng bán miễn phí ngay
             </Link>
           </div>
         ) : (
@@ -184,12 +203,12 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 5. Nhà Hàng & Gian Hàng Chay */}
+      {/* 6. Nhà Hàng & Gian Hàng Chay */}
       <section className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 className="font-black text-base sm:text-lg text-purple-950">🏪 Nhà Hàng &amp; Nhà Bán Hàng Chay</h2>
-            <p className="text-xs text-zinc-500">Địa chỉ, SĐT, menu tham khảo, chỉ đường &amp; đặt mua trực tiếp từ nhà hàng</p>
+            <p className="text-xs text-zinc-500">Mua trực tiếp từ nhà hàng — 0đ phí trung gian, có địa chỉ, menu &amp; chỉ đường</p>
           </div>
           <Link href="/gian-hang" className="text-xs font-extrabold text-purple-700 hover:underline">Xem 34 tỉnh thành →</Link>
         </div>
@@ -204,7 +223,7 @@ export default function HomePage() {
         </div>
 
         {shops.length === 0 ? (
-          <p className="text-center text-sm text-zinc-400 py-6">Chưa có nhà hàng/gian hàng. <Link href="/dang-bai?tab=shop" className="text-purple-700 font-bold underline">Thêm ngay →</Link></p>
+          <p className="text-center text-sm text-zinc-400 py-6">Chưa có nhà hàng nào. <Link href="/dang-bai?tab=shop" className="text-purple-700 font-bold underline">Mở gian hàng miễn phí →</Link></p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {shops.map(s => <ShopCard key={s.id} s={s} />)}
@@ -212,7 +231,7 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 6. Sức Khoẻ & Dinh Dưỡng */}
+      {/* 7. Sức Khoẻ & Dinh Dưỡng */}
       {articles.length > 0 && (
         <section className="bg-white rounded-2xl border border-purple-100 p-4 shadow-sm space-y-3">
           <div className="flex items-center justify-between">

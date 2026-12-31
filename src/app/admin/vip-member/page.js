@@ -161,7 +161,8 @@ export default function AdminVipMemberPage() {
                 <input value={cfg.payment?.bank || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, bank: e.target.value } }))} placeholder="Ngân hàng" className={inp} />
                 <input value={cfg.payment?.account || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, account: e.target.value } }))} placeholder="Số tài khoản" className={inp} />
                 <input value={cfg.payment?.name || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, name: e.target.value } }))} placeholder="Chủ tài khoản" className={inp} />
-                <input value={cfg.payment?.zaloAdmin || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, zaloAdmin: e.target.value } }))} placeholder="Link Zalo hỗ trợ" className={inp} />
+                <input value={cfg.payment?.phoneAdmin || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, phoneAdmin: e.target.value } }))} placeholder="SĐT Admin (hiện trên popup Liên hệ Admin)" className={inp} />
+                <input value={cfg.payment?.zaloAdmin || ''} onChange={e => setCfg(p => ({ ...p, payment: { ...p.payment, zaloAdmin: e.target.value } }))} placeholder="Link Zalo Admin (https://zalo.me/...)" className={inp} />
               </div>
             </div>
             <button type="submit" className="bg-cta-gradient text-white font-black text-sm px-6 py-2.5 rounded-xl">💾 Lưu cài đặt VIP Web</button>

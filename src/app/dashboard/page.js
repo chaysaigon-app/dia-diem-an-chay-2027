@@ -4,11 +4,11 @@ import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import {
   getMyShop, saveShopProfile, listProducts, updateProduct, deleteProduct,
-  listOrdersBySeller, sendShippingQuote, updateOrderStatus, createProduct, parseBulkFile,
+  listOrdersBySeller, sendShippingQuote, updateOrderStatus, createProduct, parseBulkFile, getAdminContact,
 } from '@/lib/db'
 import {
   PROVINCES, SHOP_TYPES, VEGAN_TYPES, MENU_CATS, ORDER_STATUS, PAYMENT_MAP,
-  FREE_PRODUCT_LIMIT, isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo,
+  FREE_PRODUCT_LIMIT, isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
 
@@ -25,6 +25,8 @@ export default function DashboardPage() {
   // Shipping Quote input state per orderId: { [orderId]: { fee: '', note: '' } }
   const [quoteInputs, setQuoteInputs] = useState({})
   const [quotingId, setQuotingId]     = useState('')
+  const [adminCt, setAdminCt]         = useState({ zaloAdmin: '', phoneAdmin: '' })
+  const [showVipPop, setShowVipPop]   = useState(false)
 
   const vip = isUserVip(profile)
   const remainingFree = Math.max(0, FREE_PRODUCT_LIMIT - products.length)
@@ -49,12 +51,13 @@ export default function DashboardPage() {
 
   async function loadAll() {
     if (!user) return
-    const [s, o, p] = await Promise.all([
+    const [s, o, p, ct] = await Promise.all([
       getMyShop(user.uid).catch(() => null),
       listOrdersBySeller(user.uid).catch(() => []),
       listProducts({ sellerId: user.uid, status: 'all', pageSize: 100 }).then(r => r.items).catch(() => []),
+      getAdminContact().catch(() => ({ zaloAdmin: '', phoneAdmin: '' })),
     ])
-    setShop(s); setOrders(o); setProducts(p)
+    setShop(s); setOrders(o); setProducts(p); setAdminCt(ct)
     if (s) {
       setSForm({
         name: s.name || '', slug: s.slug || '', type: s.type || 'restaurant', veganType: s.veganType || 'thuần chay',
@@ -110,7 +113,8 @@ export default function DashboardPage() {
       const rows = await parseBulkFile(bulkFile || bulkText)
       const maxCanAdd = vip ? rows.length : Math.max(0, FREE_PRODUCT_LIMIT - products.length)
       if (!vip && maxCanAdd === 0) {
-        setBulkRes(`❌ Bạn đã đạt giới hạn ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí. Vui lòng nâng cấp VIP để import thêm.`)
+        setShowVipPop(true)
+        setBulkRes(`Bạn đã đạt ${FREE_PRODUCT_LIMIT} sản phẩm miễn phí — hãy liên hệ Admin để mở không giới hạn.`)
         setBulkBusy(false); return
       }
       let ok = 0, fail = 0
@@ -138,12 +142,35 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 space-y-4">
+      {showVipPop && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setShowVipPop(false)}>
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="text-5xl">⭐</div>
+            <h3 className="font-black text-lg text-purple-950">Mở đăng không giới hạn (&gt;{FREE_PRODUCT_LIMIT} sản phẩm)</h3>
+            <p className="text-sm text-zinc-600">Bấm liên hệ Admin bên dưới để kích hoạt VIP cho gian hàng của bạn (vẫn miễn phí 0đ hoa hồng giao dịch).</p>
+            <div className="flex flex-col gap-2">
+              {(adminCt.zaloAdmin?.startsWith('http') ? adminCt.zaloAdmin : buildZalo(adminCt.zaloAdmin || adminCt.phoneAdmin)) && (
+                <a href={adminCt.zaloAdmin?.startsWith('http') ? adminCt.zaloAdmin : buildZalo(adminCt.zaloAdmin || adminCt.phoneAdmin)} target="_blank" rel="noreferrer"
+                  className="w-full py-3 rounded-xl bg-blue-600 text-white font-black text-sm">💬 Nhắn Zalo Admin</a>
+              )}
+              {buildTel(adminCt.phoneAdmin || adminCt.zaloAdmin) && (
+                <a href={buildTel(adminCt.phoneAdmin || adminCt.zaloAdmin)} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm">
+                  📞 Gọi Admin: {adminCt.phoneAdmin}
+                </a>
+              )}
+              <Link href="/nang-cap-vip" className="w-full py-2.5 rounded-xl bg-purple-50 text-purple-800 font-bold text-xs">📝 Gửi yêu cầu trực tuyến cho Admin</Link>
+              <button onClick={() => setShowVipPop(false)} className="text-xs text-zinc-400 font-bold pt-1">Đóng</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-mall-gradient text-white rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-xs text-yellow-300 font-extrabold uppercase">Kênh Nhà Hàng / Người Bán</p>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/20">
-              {vip ? '⭐ VIP · Không giới hạn SP' : `Free: ${products.length}/${FREE_PRODUCT_LIMIT} SP`}
+            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400 text-purple-950">
+              {vip ? '⭐ VIP · Không giới hạn SP' : '💯 Miễn phí 0đ hoa hồng'}
             </span>
           </div>
           <h1 className="text-xl font-black mt-0.5">{shop?.name || profile?.displayName || user.email}</h1>
@@ -305,15 +332,15 @@ export default function DashboardPage() {
       {/* TAB 2: PRODUCTS + FREE 10 QUOTA */}
       {tab === 'products' && (
         <div className="space-y-3">
-          {!vip && (
-            <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {!vip && products.length >= FREE_PRODUCT_LIMIT && (
+            <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <p className="font-black text-purple-950">Gói Miễn Phí: {products.length} / {FREE_PRODUCT_LIMIT} sản phẩm</p>
-                <p className="text-zinc-600">Còn lại <strong>{remainingFree}</strong> lượt đăng miễn phí. Đăng trên {FREE_PRODUCT_LIMIT} sản phẩm cần nâng cấp VIP.</p>
+                <p className="font-black text-amber-950">⭐ Bạn đã đăng {products.length} / {FREE_PRODUCT_LIMIT} sản phẩm miễn phí</p>
+                <p className="text-amber-900">Muốn đăng nhiều hơn {FREE_PRODUCT_LIMIT} sản phẩm? Liên hệ Admin để mở gói VIP không giới hạn.</p>
               </div>
-              <Link href="/nang-cap-vip" className="px-4 py-2 rounded-xl bg-cta-gradient text-white font-black">
-                ⭐ Nâng cấp VIP →
-              </Link>
+              <button onClick={() => setShowVipPop(true)} className="px-4 py-2 rounded-xl bg-cta-gradient text-white font-black">
+                💬 Liên hệ Admin
+              </button>
             </div>
           )}
 

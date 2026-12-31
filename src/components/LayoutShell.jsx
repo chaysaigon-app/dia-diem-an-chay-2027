@@ -11,8 +11,7 @@ const SUB_NAV = [
   { href: '/san-pham?shipping=pickup',   label: '🏪 Nhận Tại Nhà Hàng (0đ)' },
   { href: '/gian-hang',                  label: '🍽️ Nhà Hàng & Shop' },
   { href: '/tin-tuc',                    label: '📰 Sức Khoẻ & Dinh Dưỡng' },
-  { href: '/nang-cap-vip',               label: '⭐ VIP Member (>10 SP)' },
-  { href: '/quy-dinh',                   label: '⚖️ Quy Định & Miễn Trừ' },
+  { href: '/quy-dinh',                   label: '⚖️ Quy Định 0đ Phí' },
 ]
 
 const HOT_KEYWORDS = ['Chả lụa chay', 'Cơm chay', 'Nước tương', 'Đồ khô', 'Cấp đông', 'Sữa hạt']
@@ -20,7 +19,7 @@ const HOT_KEYWORDS = ['Chả lụa chay', 'Cơm chay', 'Nước tương', 'Đồ
 const BOTTOM_LINKS = [
   { href: '/',          icon: '🛍️', label: 'Sàn Chay' },
   { href: '/gian-hang', icon: '🏪', label: 'Nhà Hàng' },
-  { href: '/dang-bai',  icon: '➕', label: 'Đăng Bán', primary: true },
+  { href: '/dang-bai',  icon: '➕', label: 'Bán 0đ', primary: true },
   { href: '/don-hang',  icon: '📦', label: 'Đơn Mua' },
   { href: '/dashboard', icon: '👤', label: 'Tôi' },
 ]
@@ -43,21 +42,21 @@ export default function LayoutShell({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f2f8] text-zinc-900">
       <header className="sticky top-0 z-40 shadow-md">
-        <div className="hidden md:block bg-[#3b0764] text-purple-100/90 text-[11px] font-semibold">
-          <div className="max-w-7xl mx-auto px-4 h-8 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Link href="/dashboard" className="hover:text-yellow-300">Kênh Nhà Hàng / Người Bán</Link>
-              <span className="opacity-30">|</span>
-              <Link href="/dang-bai" className="hover:text-yellow-300">Đăng 10 Sản Phẩm Miễn Phí</Link>
-              <span className="opacity-30">|</span>
-              <Link href="/quy-dinh" className="hover:text-yellow-300">⚖️ Web 0đ Phí · Quy Định Hoạt Động</Link>
+        {/* Top Zero-Fee Promo Strip (visible on both mobile & desktop) */}
+        <div className="bg-[#3b0764] text-purple-100 text-[11px] font-semibold">
+          <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-[32px] py-1 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
+              <span className="inline-flex items-center gap-1 bg-yellow-400 text-purple-950 font-black px-2 py-0.5 rounded-full text-[10px] flex-shrink-0">
+                💯 MUA BÁN MIỄN PHÍ 100%
+              </span>
+              <span className="text-purple-100/95 whitespace-nowrap">
+                Không thu phí sàn · 0đ hoa hồng người mua &amp; người bán
+              </span>
             </div>
-            <div className="flex items-center gap-3">
-              <Link href="/nang-cap-vip" className="hover:text-yellow-300">⭐ VIP Member Web</Link>
+            <div className="hidden md:flex items-center gap-3 flex-shrink-0">
+              <Link href="/dashboard" className="hover:text-yellow-300">Kênh Nhà Hàng</Link>
               <span className="opacity-30">|</span>
-              <Link href="/dang-ky-vip-facebook" className="hover:text-yellow-300">📘 VIP Group FB</Link>
-              <span className="opacity-30">|</span>
-              <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua &amp; Xác Nhận Ship</Link>
+              <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua &amp; Báo Giá Ship</Link>
               {isAdmin && (
                 <>
                   <span className="opacity-30">|</span>
@@ -68,6 +67,7 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
+        {/* Main Purple-Fuchsia Marketplace Bar */}
         <div className="bg-mall-gradient text-white">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
@@ -78,7 +78,7 @@ export default function LayoutShell({ children }) {
                 <p className="font-black text-base tracking-tight text-white">
                   CHỢ CHAY <span className="text-yellow-300">VN</span>
                 </p>
-                <p className="text-[10px] text-purple-100/80 font-semibold">Không Thu Phí · Trực Tiếp Từ Quán</p>
+                <p className="text-[10px] text-yellow-200 font-extrabold">MUA BÁN MIỄN PHÍ 100%</p>
               </div>
             </Link>
 
@@ -100,7 +100,7 @@ export default function LayoutShell({ children }) {
 
             <div className="flex items-center gap-2 flex-shrink-0">
               <Link href="/dang-bai" className="hidden sm:inline-flex items-center gap-1 bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm">
-                + Đăng bán
+                + Đăng Bán 0đ
               </Link>
               <Link href="/don-hang" title="Đơn mua của tôi" className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white text-lg">
                 📦
@@ -127,9 +127,7 @@ export default function LayoutShell({ children }) {
                         </div>
                         <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🏪 Kênh Nhà Hàng &amp; Báo Giá Ship</Link>
                         <Link href="/don-hang" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">📦 Đơn mua &amp; Xác nhận ship</Link>
-                        <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">➕ Đăng sản phẩm (10 SP free)</Link>
-                        <Link href="/nang-cap-vip" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">⭐ Nâng cấp VIP Member (&gt;10 SP)</Link>
-                        <Link href="/dang-ky-vip-facebook" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">📘 VIP Group Facebook</Link>
+                        <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">➕ Đăng bán miễn phí</Link>
                         <Link href="/quy-dinh" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">⚖️ Quy định &amp; Miễn trừ</Link>
                         {isAdmin && (
                           <>
@@ -153,6 +151,7 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
+        {/* Sub-nav */}
         <div className="bg-white border-b border-purple-100">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-1 overflow-x-auto no-scrollbar">
             {SUB_NAV.map(item => {
@@ -173,17 +172,16 @@ export default function LayoutShell({ children }) {
 
       <main className="flex-1 pb-20 md:pb-10">{children}</main>
 
-      {/* Footer + Clear Disclaimer Banner */}
+      {/* Footer + Prominent Zero-Fee & Disclaimer Box */}
       <footer className="bg-white border-t-4 border-purple-600 mt-8 pb-20 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
-          {/* Mục Miễn trừ trách nhiệm nổi bật */}
           <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-xs text-purple-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="font-black text-sm text-purple-900 mb-1">{PLATFORM_DISCLAIMER.title}</p>
+              <p className="font-black text-sm text-purple-900 mb-1">💯 Sàn Mua Bán Miễn Phí 100% · {PLATFORM_DISCLAIMER.title}</p>
               <p className="leading-relaxed text-zinc-700">{PLATFORM_DISCLAIMER.short}</p>
             </div>
             <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-purple-700 text-white font-extrabold text-xs text-center">
-              Xem chi tiết →
+              Xem quy định →
             </Link>
           </div>
 
@@ -191,21 +189,20 @@ export default function LayoutShell({ children }) {
             <div className="col-span-2">
               <p className="font-black text-purple-950 text-base mb-1.5">🪷 CHỢ CHAY VN · diadiemanchay.com</p>
               <p className="leading-relaxed max-w-md">
-                Nền tảng kết nối trực tiếp người mua và nhà hàng chay — không thu phí giao dịch, đăng 10 sản phẩm miễn phí.
+                Sàn kết nối trực tiếp người mua và nhà hàng chay — <strong>KHÔNG THU PHÍ</strong> người mua, <strong>KHÔNG CHIẾT KHẤU</strong> người bán, mua bán hoàn toàn miễn phí.
               </p>
             </div>
             <div className="space-y-1.5">
-              <p className="font-extrabold text-zinc-900 uppercase">Mua sắm</p>
+              <p className="font-extrabold text-zinc-900 uppercase">Mua sắm 0đ phí</p>
               <Link href="/san-pham" className="block hover:text-purple-700">Sản phẩm chay</Link>
               <Link href="/gian-hang" className="block hover:text-purple-700">Nhà hàng &amp; Shop chay</Link>
               <Link href="/tin-tuc" className="block hover:text-purple-700">Sức khoẻ &amp; Dinh dưỡng</Link>
             </div>
             <div className="space-y-1.5">
-              <p className="font-extrabold text-zinc-900 uppercase">Chính sách &amp; VIP</p>
+              <p className="font-extrabold text-zinc-900 uppercase">Dành cho Nhà hàng</p>
+              <Link href="/dang-bai" className="block hover:text-purple-700">Mở gian hàng &amp; Đăng bán miễn phí</Link>
+              <Link href="/dashboard" className="block hover:text-purple-700">Kênh Nhà Hàng / Báo giá ship</Link>
               <Link href="/quy-dinh" className="block hover:text-purple-700">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
-              <Link href="/nang-cap-vip" className="block hover:text-purple-700">⭐ VIP Member Website (&gt;10 SP)</Link>
-              <Link href="/dang-ky-vip-facebook" className="block hover:text-purple-700">📘 VIP Group Facebook</Link>
-              <Link href="/dashboard" className="block hover:text-purple-700">🏪 Kênh Nhà Hàng / Người Bán</Link>
             </div>
           </div>
         </div>

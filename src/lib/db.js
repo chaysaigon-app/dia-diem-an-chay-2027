@@ -605,6 +605,25 @@ export async function getVipFbRequest(id) {
 
 
 // ── VIP MEMBER WEBSITE (>10 SẢN PHẨM) — TÁCH BIỆT HOÀN TOÀN VIP FACEBOOK ─────
+
+export async function getAdminContact() {
+  try {
+    const [sellerSnap, fbSnap] = await Promise.all([
+      getDoc(doc(db, 'config', 'vip_seller')).catch(() => null),
+      getDoc(doc(db, 'config', 'vip_facebook')).catch(() => null),
+    ])
+    const sPay = sellerSnap?.exists() ? (sellerSnap.data().payment || {}) : {}
+    const fPay = fbSnap?.exists() ? (fbSnap.data().payment || {}) : {}
+    return {
+      zaloAdmin:  sPay.zaloAdmin  || fPay.zaloAdmin  || '',
+      phoneAdmin: sPay.phoneAdmin || (sPay.zaloAdmin || fPay.zaloAdmin || '').replace(/\D/g, '') || '',
+      note:       sellerSnap?.exists() ? (sellerSnap.data().note || '') : '',
+    }
+  } catch {
+    return { zaloAdmin: '', phoneAdmin: '', note: '' }
+  }
+}
+
 export async function getVipSellerConfig() {
   try {
     const snap = await getDoc(doc(db, 'config', 'vip_seller'))
