@@ -637,12 +637,17 @@ function ImportVipModal({ onImport, onClose }) {
 }
 
 function parseFirebaseConfig(raw) {
-  const txt = String(raw || '').trim()
+  // Chuẩn hoá ngoặc kép/đơn thông minh (nếu copy từ Zalo/Notes) thành ngoặc chuẩn
+  const txt = String(raw || '')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim()
   if (!txt) return null
+
   // 1. Thử đọc dạng .env (NEXT_PUBLIC_FIREBASE_API_KEY=...)
   if (/NEXT_PUBLIC_FIREBASE_API_KEY/i.test(txt)) {
     const getEnv = key => {
-      const m = txt.match(new RegExp(`${key}\s*=\s*["']?([^"'\r\n]+)["']?`, 'i'))
+      const m = txt.match(new RegExp(key + '\\s*=\\s*["\']?([^"\'\\r\\n]+)["\']?', 'i'))
       return m ? m[1].trim() : ''
     }
     const cfg = {
@@ -655,9 +660,10 @@ function parseFirebaseConfig(raw) {
     }
     if (cfg.apiKey && cfg.projectId) return cfg
   }
-  // 2. Lấy từng cặp key: "value" từ đoạn code firebaseConfig của Firebase Console hoặc JSON
+
+  // 2. Lấy từng cặp key: "value" từ đoạn code const firebaseConfig = { ... } hoặc JSON
   const pick = key => {
-    const m = txt.match(new RegExp(`["']?${key}["']?\s*:\s*["']([^"']+)["']`))
+    const m = txt.match(new RegExp('["\']?' + key + '["\']?\\s*[:=]\\s*["\']([^"\']+)["\']', 'i'))
     return m ? m[1].trim() : ''
   }
   const cfg = {
