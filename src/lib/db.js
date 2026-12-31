@@ -6,7 +6,7 @@ import {
 import { db } from './firebase'
 import {
   norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE, getSaleInfo,
-  ADMIN_CONTACT, DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
+  ADMIN_CONTACT, isAdminAccount, DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
 // ── USERS ─────────────────────────────────────────────────────────────────────
@@ -19,10 +19,11 @@ export async function getUserProfile(uid) {
 export async function ensureUserProfile(user, extra = {}) {
   const ref = doc(db, 'users', user.uid)
   const snap = await getDoc(ref)
+  const isRootAdmin = isAdminAccount(user, null)
   if (!snap.exists()) {
     const data = {
       uid: user.uid,
-      displayName: extra.displayName || user.displayName || 'Thành viên mới',
+      displayName: extra.displayName || user.displayName || (isRootAdmin ? 'Admin Chợ Chay Hoa Sen' : 'Thành viên mới'),
       email: user.email || '',
       photoURL: user.photoURL || '',
       phone: extra.phone || '',
@@ -30,10 +31,10 @@ export async function ensureUserProfile(user, extra = {}) {
       defaultAddress: extra.defaultAddress || '',
       defaultAddressObj: null,
       savedAddresses: [],
-      role: 'user',
+      role: isRootAdmin ? 'admin' : 'user',
       banned: false,
       restricted: false,
-      isVip: false,
+      isVip: isRootAdmin,
       vipExpiry: null,
       shopId: null,
       shopSlug: null,
@@ -43,7 +44,12 @@ export async function ensureUserProfile(user, extra = {}) {
     await setDoc(ref, data)
     return { id: user.uid, ...data }
   }
-  return { id: snap.id, ...snap.data() }
+  const existing = { id: snap.id, ...snap.data() }
+  if (isRootAdmin && existing.role !== 'admin') {
+    await updateDoc(ref, { role: 'admin', isVip: true, updatedAt: serverTimestamp() }).catch(() => {})
+    return { ...existing, role: 'admin', isVip: true }
+  }
+  return existing
 }
 
 export async function updateUserSafe(uid, data) {

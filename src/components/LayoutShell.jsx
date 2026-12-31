@@ -114,7 +114,13 @@ export default function LayoutShell({ children }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+              {isAdmin && (
+                <Link href="/admin" title="Trang Quản Trị Admin"
+                  className="inline-flex items-center gap-1 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-black text-xs px-2.5 sm:px-3 py-2 rounded-xl shadow-sm transition-colors">
+                  ⚙️ <span className="hidden sm:inline">Admin</span>
+                </Link>
+              )}
               <Link href="/dang-bai" className="hidden sm:inline-flex items-center gap-1 bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs px-3.5 py-2 rounded-xl shadow-sm transition-colors">
                 + Đăng Bán 0đ
               </Link>

@@ -2,23 +2,29 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() { return request.auth != null; }
-    function uid()        { return request.auth.uid; }
-    function userDoc()    { return get(/databases/$(database)/documents/users/$(uid())).data; }
-    function isAdmin()    { return isSignedIn() && userDoc().role == 'admin'; }
-    function canPost()    { return isSignedIn() && userDoc().banned != true && userDoc().restricted != true; }
+    function isSignedIn()   { return request.auth != null; }
+    function uid()          { return request.auth.uid; }
+    function hasUserDoc()   { return exists(/databases/$(database)/documents/users/$(uid())); }
+    function userDoc()      { return get(/databases/$(database)/documents/users/$(uid())).data; }
+    function isEmailAdmin() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'chaysaigon@gmail.com';
+    }
+    function isAdmin()      { return isEmailAdmin() || (isSignedIn() && hasUserDoc() && userDoc().role == 'admin'); }
+    function canPost()      { return isAdmin() || (isSignedIn() && (!hasUserDoc() || (userDoc().banned != true && userDoc().restricted != true))); }
 
-    // 1. Tài khoản cá nhân — chặn tự đổi role, banned, restricted, isVip, vipExpiry
+    // 1. Tài khoản cá nhân — Admin gốc chaysaigon@gmail.com có toàn quyền; thành viên thường bị chặn tự đổi role/VIP
     match /users/{userId} {
-      allow read:   if isSignedIn() && (uid() == userId || get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin');
-      allow create: if isSignedIn() && uid() == userId
-                    && request.resource.data.role == 'user'
-                    && request.resource.data.isVip == false;
-      allow update: if isSignedIn() && (
-        get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin'
-        || (uid() == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'banned', 'restricted', 'isVip', 'vipExpiry']))
-      );
-      allow delete: if isSignedIn() && get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin';
+      allow read:   if isAdmin() || (isSignedIn() && uid() == userId);
+      allow create: if isAdmin()
+                    || (isSignedIn() && uid() == userId
+                        && request.resource.data.role == 'user'
+                        && request.resource.data.isVip == false);
+      allow update: if isAdmin()
+                    || (isSignedIn() && uid() == userId
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'banned', 'restricted', 'isVip', 'vipExpiry']));
+      allow delete: if isAdmin();
     }
 
     // 2. Nhà bán hàng / Nhà hàng chay (chủ shop có toàn quyền thêm / sửa / xoá gian hàng của mình)

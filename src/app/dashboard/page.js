@@ -34,7 +34,7 @@ const ORDER_FILTER_TABS = [
 
 export default function DashboardPage() {
   const router = useRouter()
-  const { user, profile, loading, updateMyProfile, resetPassword, logout } = useAuth()
+  const { user, profile, loading, isAdmin, updateMyProfile, resetPassword, logout } = useAuth()
   const [tab, setTab]                 = useState('buying') // buying | selling | products | shop | account
   const [buyFilter, setBuyFilter]     = useState('all')
   const [sellFilter, setSellFilter]   = useState('all')
@@ -446,6 +446,11 @@ export default function DashboardPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg sm:text-xl font-black truncate">{profile?.displayName || user.displayName || user.email}</h1>
+                {isAdmin && (
+                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-400 text-emerald-950 shadow-sm">
+                    👑 Admin Hệ Thống
+                  </span>
+                )}
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-yellow-400 text-pink-950">
                   {vip ? '⭐ VIP Member' : '💯 Miễn phí 0đ phí'}
                 </span>
@@ -456,6 +461,11 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex gap-2 flex-wrap">
+            {isAdmin && (
+              <Link href="/admin" className="bg-emerald-400 hover:bg-emerald-300 text-emerald-950 text-xs font-black px-4 py-2 rounded-full shadow-sm">
+                ⚙️ Trang Quản Trị Admin →
+              </Link>
+            )}
             {shop?.slug && <Link href={`/shop/${shop.slug}`} className="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3.5 py-2 rounded-full">🏪 Xem Shop →</Link>}
             <Link href="/dang-bai" className="bg-yellow-400 hover:bg-yellow-300 text-pink-950 text-xs font-black px-4 py-2 rounded-full">+ Đăng Bán 0đ</Link>
           </div>
@@ -490,6 +500,39 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+
+      {/* ── CÔNG CỤ QUẢN TRỊ ADMIN (HIỆN TRỰC TIẾP KHI ADMIN VÀO TÀI KHOẢN) ── */}
+      {isAdmin && (
+        <div className="bg-[#500724] text-white rounded-3xl p-4 sm:p-5 shadow-md border border-pink-700/60 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <p className="text-[11px] font-black text-yellow-300 uppercase tracking-wider">👑 Bảng Điều Khiển Quản Trị Viên</p>
+              <p className="text-xs text-pink-100/90">Truy cập nhanh toàn bộ công cụ quản lý sàn Chợ Chay Hoa Sen Việt Nam</p>
+            </div>
+            <Link href="/admin" className="px-4 py-2 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs shadow-sm">
+              📊 Mở Trang Admin Đầy Đủ →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            {[
+              ['/admin',              '📊 Tổng quan sàn'],
+              ['/admin/san-pham',     '🛍️ Sản phẩm chay'],
+              ['/admin/gian-hang',    '🏪 Nhà hàng & Shop'],
+              ['/admin/don-hang',     '📦 Đơn hàng toàn sàn'],
+              ['/admin/vip-member',   '⭐ VIP Member (>10 SP)'],
+              ['/admin/vip-facebook', '📘 VIP Group FB'],
+              ['/admin/tin-tuc',      '🌿 Sống khoẻ & Báo cáo'],
+              ['/admin/thanh-vien',   '👥 Thành viên & Quyền'],
+            ].map(([href, label]) => (
+              <Link key={href} href={href}
+                className="bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-3 py-2.5 font-extrabold text-white transition-colors truncate">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 5 SHOPEE-STYLE NAVIGATION TABS */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-pink-100 shadow-sm">

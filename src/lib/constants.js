@@ -178,6 +178,16 @@ export const VIP_FB_MONTHS = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key
 
 
 // Thông tin liên hệ Admin mặc định (Zalo chính thức)
+
+// Email Quản trị viên gốc (tự động nhận diện quyền Admin)
+export const ADMIN_EMAILS = ['chaysaigon@gmail.com']
+
+export function isAdminAccount(user, profile) {
+  if (profile?.role === 'admin') return true
+  const email = String(user?.email || profile?.email || '').trim().toLowerCase()
+  return Boolean(email && ADMIN_EMAILS.includes(email))
+}
+
 export const ADMIN_CONTACT = {
   phone:        '0909108890',
   phoneDisplay: '0909 108 890',
@@ -303,7 +313,7 @@ export function addMonths(date, months) {
 
 export function isUserVip(profile) {
   if (!profile) return false
-  if (profile.role === 'admin') return true
+  if (isAdminAccount(null, profile)) return true
   if (!profile.isVip) return false
   if (!profile.vipExpiry) return true
   const d = profile.vipExpiry.toDate ? profile.vipExpiry.toDate() : new Date(profile.vipExpiry)
