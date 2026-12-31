@@ -55,9 +55,10 @@ export default function HomePage() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Main Lotus Pond Dawn Hero */}
         <div className="lg:col-span-8 relative rounded-3xl overflow-hidden text-white p-5 sm:p-8 flex flex-col justify-between min-h-[240px] sm:min-h-[275px] shadow-lg shadow-pink-900/15"
-          style={{ background: 'linear-gradient(135deg, #831843 0%, #be185d 36%, #ec4899 72%, #0f766e 115%)' }}>
+          style={{ background: 'linear-gradient(135deg, #500724 0%, #9d174d 42%, #be185d 78%, #065f46 125%)' }}>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#500724]/75 via-[#831843]/40 to-transparent" />
           {/* Custom SVG Đầm Sen Chay Tịnh (Lá sen + Hoa sen nở + Gợn sóng mặt hồ) */}
-          <svg aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 w-72 sm:w-96 h-56 opacity-90" viewBox="0 0 360 220" fill="none">
+          <svg aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 w-72 sm:w-96 h-56 opacity-70" viewBox="0 0 360 220" fill="none">
             {/* Water ripples */}
             <ellipse cx="255" cy="182" rx="95" ry="20" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
             <ellipse cx="255" cy="182" rx="68" ry="13" stroke="rgba(254,240,138,0.26)" strokeWidth="1.2" />
@@ -90,10 +91,10 @@ export default function HomePage() {
             <span className="inline-flex items-center gap-1.5 bg-yellow-300 text-pink-950 text-[10px] sm:text-xs font-black uppercase px-3 py-1 rounded-full mb-3 shadow">
               🪷 KHÔNG THU PHÍ · MUA BÁN MIỄN PHÍ 100%
             </span>
-            <h1 className="text-2xl sm:text-4xl font-black leading-tight tracking-tight drop-shadow-sm">
-              Đầm Sen Chay Tịnh <span className="text-yellow-200">Không Hoa Hồng</span>
+            <h1 className="text-2xl sm:text-4xl font-black leading-tight tracking-tight drop-shadow-[0_2px_8px_rgba(80,7,36,0.55)]">
+              Đầm Sen Chay Tịnh <span className="text-amber-200">Ngát Hương Từ Bi</span>
             </h1>
-            <p className="text-xs sm:text-sm text-pink-50/95 mt-2.5 leading-relaxed">
+            <p className="text-xs sm:text-sm text-white/95 mt-2.5 leading-relaxed drop-shadow-[0_1px_4px_rgba(80,7,36,0.45)]">
               Chợ đồ chay an lành kết nối trực tiếp người mua và nhà hàng chay 34 tỉnh thành. Không thu phí sàn, mua đúng giá gốc tại quán.
             </p>
           </div>
@@ -115,7 +116,7 @@ export default function HomePage() {
             <span className="text-[10px] font-black uppercase bg-yellow-300 text-pink-950 px-2.5 py-0.5 rounded-full w-fit">🪷 0Đ PHÍ SÀN</span>
             <div className="mt-2">
               <p className="font-black text-sm sm:text-lg leading-snug">Bán Hàng Chay Miễn Phí</p>
-              <p className="text-[11px] text-pink-50 mt-1">0% hoa hồng · Tự báo phí ship &amp; nhận tiền trực tiếp →</p>
+              <p className="text-[11px] text-white/95 mt-1">0% hoa hồng · Tự báo phí ship &amp; nhận tiền trực tiếp →</p>
             </div>
           </Link>
 
@@ -124,7 +125,7 @@ export default function HomePage() {
             <span className="text-[10px] font-black uppercase bg-white/20 text-emerald-50 px-2.5 py-0.5 rounded-full w-fit">🌿 LÁ SEN AN LÀNH</span>
             <div className="mt-2">
               <p className="font-black text-sm sm:text-lg leading-snug">Ăn Chay Sống Khoẻ</p>
-              <p className="text-[11px] text-emerald-100 mt-1">Góc chia sẻ dinh dưỡng, sức khoẻ &amp; lối sống chay tịnh →</p>
+              <p className="text-[11px] text-white/95 mt-1">Góc chia sẻ dinh dưỡng, sức khoẻ &amp; lối sống chay tịnh →</p>
             </div>
           </Link>
         </div>

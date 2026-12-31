@@ -50,19 +50,19 @@ export function ProductCard({ p }) {
         <div className="mt-auto">
           <div className="flex items-baseline gap-1.5 flex-wrap">
             <span className="font-black text-rose-600 text-sm sm:text-base tracking-tight">{fmtVnd(finalPrice)}</span>
-            {isOnSale && <span className="text-[10px] text-zinc-400 line-through">{fmtVnd(strikePrice)}</span>}
+            {isOnSale && <span className="text-[10px] text-zinc-500 line-through">{fmtVnd(strikePrice)}</span>}
           </div>
 
-          <div className="flex items-center justify-between text-[10px] text-zinc-500 mt-1.5 gap-1">
+          <div className="flex items-center justify-between text-[10px] text-zinc-600 mt-1.5 gap-1">
             <span className="flex items-center gap-0.5">
               {p.reviewCount > 0 ? (
                 <><span className="text-amber-400">★</span><span className="font-bold text-zinc-700">{p.rating}</span></>
               ) : (
                 <span className="text-pink-600 font-bold">Mới</span>
               )}
-              {p.soldCount > 0 && <span className="ml-1 text-zinc-400">· Bán {p.soldCount}</span>}
+              {p.soldCount > 0 && <span className="ml-1 text-zinc-500">· Bán {p.soldCount}</span>}
             </span>
-            <span className="truncate max-w-[95px] text-zinc-400">
+            <span className="truncate max-w-[95px] text-zinc-500">
               {p.province && p.province !== 'Chưa phân loại' ? p.province : 'Toàn quốc'}
             </span>
           </div>
@@ -104,7 +104,7 @@ export function ShopCard({ s }) {
           </div>
           <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-1">{s.name}</h3>
           <p className="text-xs text-zinc-500 line-clamp-1 mt-0.5">📍 {s.address ? `${s.address}, ` : ''}{s.province}</p>
-          <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+          <div className="mt-auto pt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
             {s.hours && <span>🕐 {s.hours}</span>}
             {(s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0) && <span className="text-emerald-700 font-bold">📋 Có menu</span>}
           </div>
@@ -146,7 +146,7 @@ export function ArticleCard({ a }) {
           <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
             {WELLNESS_TOPIC_MAP[a.topic] || '🌿 Ăn Chay Sống Khoẻ'}
           </span>
-          <span className="text-[10px] text-zinc-400">✍️ {a.authorName || 'Ban biên tập'} · {fmtDate(a.createdAt)}</span>
+          <span className="text-[10px] text-zinc-500">✍️ {a.authorName || 'Ban biên tập'} · {fmtDate(a.createdAt)}</span>
         </div>
         <h3 className="font-extrabold text-sm text-zinc-900 line-clamp-2">{a.title}</h3>
         {a.summary && <p className="text-xs text-zinc-500 line-clamp-2 mt-1">{a.summary}</p>}

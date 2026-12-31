@@ -46,7 +46,7 @@ export default function LayoutShell({ children }) {
               <span className="inline-flex items-center gap-1 bg-yellow-300 text-pink-950 font-black px-2.5 py-0.5 rounded-full text-[10px] flex-shrink-0 shadow-sm">
                 🪷 MUA BÁN MIỄN PHÍ 100%
               </span>
-              <span className="text-emerald-100/95 whitespace-nowrap">
+              <span className="text-white whitespace-nowrap">
                 Đầm sen chay tịnh · Không thu phí sàn · 0đ hoa hồng người mua &amp; người bán
               </span>
             </div>
@@ -100,7 +100,7 @@ export default function LayoutShell({ children }) {
                   🔍
                 </button>
               </form>
-              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1.5 text-[11px] text-pink-100/95">
+              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1.5 text-[11px] text-white/95">
                 {HOT_KEYWORDS.map(k => (
                   <Link key={k} href={`/san-pham?q=${encodeURIComponent(k)}`} className="hover:text-yellow-200 transition-colors">{k}</Link>
                 ))}
@@ -168,7 +168,7 @@ export default function LayoutShell({ children }) {
               return (
                 <Link key={item.href} href={item.href}
                   className={`flex-shrink-0 px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 transition-colors ${
-                    active ? 'border-pink-600 text-pink-700 bg-pink-50/60' : 'border-transparent text-zinc-600 hover:text-pink-700'
+                    active ? 'border-pink-600 text-pink-700 bg-pink-50/60' : 'border-transparent text-zinc-700 hover:text-pink-800'
                   }`}>
                   {item.label}
                 </Link>
@@ -186,14 +186,14 @@ export default function LayoutShell({ children }) {
           <div className="bg-gradient-to-r from-pink-50 via-rose-50/70 to-emerald-50 border border-pink-200 rounded-2xl p-4 text-xs text-pink-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="font-black text-sm text-pink-900 mb-1">🪷 Sàn Mua Bán Miễn Phí 100% · {PLATFORM_DISCLAIMER.title}</p>
-              <p className="leading-relaxed text-zinc-700">{PLATFORM_DISCLAIMER.short}</p>
+              <p className="leading-relaxed text-zinc-800">{PLATFORM_DISCLAIMER.short}</p>
             </div>
             <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-cta-gradient text-white font-extrabold text-xs text-center shadow-sm">
               ⚖️ Xem Quy Định &amp; Miễn Trừ →
             </Link>
           </div>
 
-          <div className="hidden md:grid grid-cols-4 gap-6 text-xs text-zinc-500 pt-2">
+          <div className="hidden md:grid grid-cols-4 gap-6 text-xs text-zinc-600 pt-2">
             <div className="col-span-2">
               <p className="font-black text-pink-950 text-base mb-1.5">🪷 CHỢ CHAY ĐẦM SEN · diadiemanchay.com</p>
               <p className="leading-relaxed max-w-md">
