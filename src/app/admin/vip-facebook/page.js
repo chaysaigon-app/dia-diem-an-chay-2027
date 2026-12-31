@@ -3,12 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { initializeApp, getApps, deleteApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
 import {
-  getFirestore, collection, getDoc, getDocs, query, where, doc, addDoc, setDoc, updateDoc, deleteDoc,
+  getFirestore, collection, getDocs, query, where, doc, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import AdminShell from '@/components/AdminShell'
-import { getVipFbConfig, saveVipFbConfig, getGroupTips, saveGroupTips } from '@/lib/db'
+import { getVipFbConfig, saveVipFbConfig } from '@/lib/db'
 import {
   DEFAULT_VIP_FB_CONFIG, VIP_FB_DURATIONS, VIP_FB_DURATION_LABEL, VIP_FB_MONTHS,
   fmtVnd, fmtDate, daysLeft, addMonths, buildZalo,
@@ -24,11 +24,10 @@ function statusBadge(days) {
 }
 
 export default function AdminVipFacebookPage() {
-  const [tab, setTab]           = useState('members') // members | requests | settings | tips
+  const [tab, setTab]           = useState('members') // members | requests | settings
   const [members, setMembers]   = useState([])
   const [requests, setRequests] = useState([])
   const [cfg, setCfg]           = useState(DEFAULT_VIP_FB_CONFIG)
-  const [tips, setTips]         = useState([])
   const [search, setSearch]     = useState('')
   const [loading, setLoading]   = useState(true)
   const [toast, setToast]       = useState('')
@@ -38,7 +37,6 @@ export default function AdminVipFacebookPage() {
   const [renewModal, setRenewModal]     = useState(null) // member
   const [approveModal, setApproveModal] = useState(null) // request
   const [remindModal, setRemindModal]   = useState(null) // { member, text }
-  const [tipModal, setTipModal]         = useState(null) // null | { idx, data }
   const [showImport, setShowImport]     = useState(false)
   const [showOldFb, setShowOldFb]       = useState(false)
 
@@ -47,11 +45,10 @@ export default function AdminVipFacebookPage() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [mSnap, rSnap, cData, tData] = await Promise.all([
+      const [mSnap, rSnap, cData] = await Promise.all([
         getDocs(collection(db, 'vip_facebook_members')),
         getDocs(collection(db, 'vip_fb_requests')),
         getVipFbConfig(),
-        getGroupTips(),
       ])
       const tsOf = x => x?.seconds || (x?.toDate ? x.toDate().getTime() / 1000 : 0)
       const normMembers = mSnap.docs.map(d => {
@@ -69,7 +66,6 @@ export default function AdminVipFacebookPage() {
       setMembers(normMembers)
       setRequests(normReqs)
       setCfg(cData)
-      setTips(tData)
     } catch (e) { flash('❌ ' + e.message) }
     setLoading(false)
   }, [])
@@ -152,20 +148,6 @@ export default function AdminVipFacebookPage() {
     flash('✅ Đã lưu cài đặt giá, STK & mẫu tin nhắc')
   }
 
-  // ── Tips CRUD ──
-  async function handleSaveTip(tipObj, idx) {
-    const next = [...tips]
-    if (idx !== null && idx !== undefined) next[idx] = tipObj
-    else next.unshift({ ...tipObj, id: 'tip_' + Date.now() })
-    await saveGroupTips(next)
-    setTips(next); setTipModal(null); flash('✅ Đã lưu mẹo Group Facebook')
-  }
-
-  async function handleDeleteTip(idx) {
-    if (!confirm('Xoá mẹo này?')) return
-    const next = tips.filter((_, i) => i !== idx)
-    await saveGroupTips(next); setTips(next); flash('Đã xoá mẹo')
-  }
 
 
   // ── Export JSON backup ──
@@ -258,7 +240,7 @@ export default function AdminVipFacebookPage() {
   const pendingReqs   = requests.filter(r => r.status === 'pending')
 
   return (
-    <AdminShell title="📘 Quản lý VIP Group Facebook & Mẹo Group">
+    <AdminShell title="📘 Quản lý VIP Group Facebook">
       <div className="space-y-4">
         {toast && <div className="fixed bottom-5 right-5 z-50 bg-gray-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg">{toast}</div>}
 
@@ -285,7 +267,6 @@ export default function AdminVipFacebookPage() {
               ['members', `👥 Thành viên (${members.length})`],
               ['requests', `📩 Yêu cầu${pendingReqs.length ? ` (${pendingReqs.length})` : ''}`],
               ['settings', '⚙️ Giá · STK · Mẫu nhắc'],
-              ['tips', `💡 Mẹo Group FB (${tips.length})`],
             ].map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-extrabold ${tab === k ? 'bg-blue-600 text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>
@@ -455,37 +436,6 @@ export default function AdminVipFacebookPage() {
           </form>
         )}
 
-        {/* TAB 4: GROUP POSTING & MANAGEMENT TIPS */}
-        {tab === 'tips' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <p className="text-xs text-gray-500">Kho mẹo đăng bài, tránh bị bóp reach, quy trình duyệt bài &amp; quản lý Group Facebook</p>
-              <button onClick={() => setTipModal({ idx: null, data: { group: 'Mẹo đăng bài & Duyệt bài Group', title: '', subtitle: '', contentHtml: '' } })}
-                className="px-4 py-2 rounded-xl bg-green-600 text-white text-xs font-extrabold">+ Thêm mẹo mới</button>
-            </div>
-
-            {tips.map((t, idx) => (
-              <div key={t.id || idx} className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{t.group || 'Mẹo Group'}</span>
-                    <h3 className="font-black text-base text-gray-900 mt-1">{t.title}</h3>
-                    {t.subtitle && <p className="text-xs text-gray-500">{t.subtitle}</p>}
-                  </div>
-                  <div className="flex gap-1.5 flex-shrink-0">
-                    <button onClick={() => {
-                      const plain = `${t.title}\n${(t.contentHtml || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`
-                      navigator.clipboard.writeText(plain).then(() => flash('📋 Đã copy mẹo để dán lên Group!'))
-                    }} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-green-50 text-green-700">📋 Copy</button>
-                    <button onClick={() => setTipModal({ idx, data: t })} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">Sửa</button>
-                    <button onClick={() => handleDeleteTip(idx)} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-red-50 text-red-600">Xoá</button>
-                  </div>
-                </div>
-                <div className="prose-clean text-xs text-gray-700 pt-2 border-t border-gray-100" dangerouslySetInnerHTML={{ __html: t.contentHtml || '' }} />
-              </div>
-            ))}
-          </div>
-        )}
 
         {/* MODALS */}
         {memberModal && <MemberFormModal initial={memberModal.data} onSave={f => saveMember(f, memberModal.data?.id)} onClose={() => setMemberModal(null)} />}
@@ -507,7 +457,6 @@ export default function AdminVipFacebookPage() {
             </div>
           </div>
         )}
-        {tipModal && <TipFormModal initial={tipModal.data} onSave={obj => handleSaveTip(obj, tipModal.idx)} onClose={() => setTipModal(null)} />}
         {showImport && <ImportVipModal onImport={handleBulkImport} onClose={() => setShowImport(false)} />}
         {showOldFb && <PullFromOldFirebaseModal onDone={msg => { setShowOldFb(false); flash(msg); loadAll() }} onClose={() => setShowOldFb(false)} />}
       </div>
@@ -579,25 +528,6 @@ function DateActionModal({ title, defaultDur, onConfirm, onClose }) {
   )
 }
 
-function TipFormModal({ initial, onSave, onClose }) {
-  const [f, setF] = useState({ ...initial })
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <form onSubmit={e => { e.preventDefault(); onSave(f) }} onClick={e => e.stopPropagation()}
-        className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3">
-        <h3 className="font-black text-base">💡 Mẹo đăng bài &amp; quản lý Group FB</h3>
-        <input value={f.group || ''} onChange={e => setF(p => ({ ...p, group: e.target.value }))} placeholder="Nhóm mẹo (VD: Mẹo đăng bài / Quy tắc duyệt bài)" className={inp} />
-        <input value={f.title || ''} onChange={e => setF(p => ({ ...p, title: e.target.value }))} required placeholder="Tiêu đề mẹo *" className={inp} />
-        <input value={f.subtitle || ''} onChange={e => setF(p => ({ ...p, subtitle: e.target.value }))} placeholder="Mô tả ngắn" className={inp} />
-        <textarea value={f.contentHtml || ''} onChange={e => setF(p => ({ ...p, contentHtml: e.target.value }))} rows={7} required placeholder="Nội dung chi tiết (hỗ trợ HTML <ul><li>... hoặc văn bản thường)" className={inp} />
-        <div className="flex gap-2">
-          <button type="submit" className="flex-1 py-2.5 rounded-xl bg-green-600 text-white font-black text-sm">💾 Lưu mẹo</button>
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-gray-100 font-bold text-sm">Huỷ</button>
-        </div>
-      </form>
-    </div>
-  )
-}
 
 function parseFlexibleDate(val) {
   if (!val) return null
@@ -902,20 +832,8 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
       }
       addLog(`📩 Đã chép ${countReqs} đơn đăng ký VIP Facebook`)
 
-      // 3. Mẹo Group FB (nếu có)
-      const tipsSnap = await getDoc(doc(oldDb, 'config', 'group_tips')).catch(() => null)
-      let countTips = 0
-      if (tipsSnap && tipsSnap.exists() && Array.isArray(tipsSnap.data()?.tips) && tipsSnap.data().tips.length > 0) {
-        await setDoc(doc(db, 'config', 'group_tips'), {
-          tips: tipsSnap.data().tips,
-          updatedAt: serverTimestamp(),
-        }, { merge: true })
-        countTips = tipsSnap.data().tips.length
-        addLog(`💡 Đã chép ${countTips} mẹo Group Facebook`)
-      }
-
       if (oldApp) await deleteApp(oldApp).catch(() => {})
-      onDone(`🎉 Đã kéo xong ${countMembers} thành viên VIP, ${countReqs} đơn${countTips ? ` & ${countTips} mẹo` : ''} từ Firebase cũ!`)
+      onDone(`🎉 Đã kéo xong ${countMembers} thành viên VIP & ${countReqs} đơn đăng ký từ Firebase cũ!`)
     } catch (ex) {
       if (oldApp) await deleteApp(oldApp).catch(() => {})
       setErr('Lỗi: ' + (ex.message || String(ex)))

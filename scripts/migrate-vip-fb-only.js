@@ -1,5 +1,5 @@
 /**
- * Script chuyển CHỈ dữ liệu VIP Group Facebook & Mẹo Group từ Firebase CŨ sang Firebase MỚI.
+ * Script chuyển CHỈ dữ liệu VIP Group Facebook từ Firebase CŨ sang Firebase MỚI.
  * KHÔNG đụng vào dữ liệu quán/sản phẩm cũ và KHÔNG đè bảng giá mới 100k/300k/400k/600k.
  *
  * Cách chạy (3 bước):
@@ -169,14 +169,6 @@ async function run() {
   await writeInBatches(reqOps)
   console.log(`✅ Đã chuyển ${reqOps.length} yêu cầu đăng ký VIP Facebook (vip_fb_requests)`)
 
-  const tipsSnap = await oldDb.collection('config').doc('group_tips').get().catch(() => null)
-  if (tipsSnap && tipsSnap.exists && Array.isArray(tipsSnap.data()?.tips) && tipsSnap.data().tips.length > 0) {
-    await newDb.collection('config').doc('group_tips').set({
-      tips: tipsSnap.data().tips,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }, { merge: true })
-    console.log(`✅ Đã chuyển ${tipsSnap.data().tips.length} mẹo chăm sóc Group (config/group_tips)`)
-  }
 
   console.log('\n🎉 HOÀN TẤT! Mở trang /admin/vip-facebook trên web mới để kiểm tra ngay.\n')
   process.exit(0)

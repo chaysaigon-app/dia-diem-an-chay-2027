@@ -16,7 +16,7 @@ const SITE_MENU = [
 ]
 
 const EXTERNAL_MENU = [
-  { href: '/admin/vip-facebook', label: '📘 VIP Group FB & Mẹo' },
+  { href: '/admin/vip-facebook', label: '📘 VIP Group Facebook' },
 ]
 
 export default function AdminShell({ title, children }) {
