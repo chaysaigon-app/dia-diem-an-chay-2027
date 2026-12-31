@@ -176,9 +176,17 @@ export const VIP_FB_DURATIONS = [
 export const VIP_FB_DURATION_LABEL = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.label]))
 export const VIP_FB_MONTHS = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.months]))
 
+
+// Thông tin liên hệ Admin mặc định (Zalo chính thức)
+export const ADMIN_CONTACT = {
+  phone:        '0909108890',
+  phoneDisplay: '0909 108 890',
+  zaloUrl:      'https://zalo.me/0909108890',
+}
+
 export const DEFAULT_VIP_SELLER_CONFIG = {
   pricing: { '1thang': 99000, '3thang': 270000, '6thang': 500000, '1nam': 900000 },
-  payment: { bank: '', account: '', name: '', zaloAdmin: '', phoneAdmin: '' },
+  payment: { bank: 'MB Bank', account: '0909108890', name: 'NGUYEN THANH PHU', zaloAdmin: 'https://zalo.me/0909108890', phoneAdmin: '0909108890' },
   note:    'Gói VIP Member dành riêng cho Nhà hàng / Nhà bán hàng trên Website muốn đăng trên 10 sản phẩm.',
 }
 

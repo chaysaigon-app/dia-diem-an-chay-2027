@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import { PLATFORM_DISCLAIMER } from '@/lib/constants'
+import { PLATFORM_DISCLAIMER, ADMIN_CONTACT } from '@/lib/constants'
 
 const SUB_NAV = [
   { href: '/san-pham',  label: '🛍️ Sản Phẩm Chay' },
@@ -54,6 +54,10 @@ export default function LayoutShell({ children }) {
               <Link href="/dashboard?tab=selling" className="hover:text-yellow-300 transition-colors">💰 Kênh Bán &amp; Doanh Thu</Link>
               <span className="opacity-30">|</span>
               <Link href="/don-hang" className="hover:text-yellow-300 transition-colors">📦 Đơn Mua Của Tôi</Link>
+              <span className="opacity-30">|</span>
+              <a href={ADMIN_CONTACT.zaloUrl} target="_blank" rel="noreferrer" className="hover:text-yellow-300 transition-colors font-bold">
+                💬 Liên hệ Admin
+              </a>
               {isAdmin && (
                 <>
                   <span className="opacity-30">|</span>
@@ -144,6 +148,10 @@ export default function LayoutShell({ children }) {
                         <Link href="/dashboard?tab=articles" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">🌿 Bài viết của tôi</Link>
                         <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">👤 Tài khoản &amp; Sổ địa chỉ</Link>
                         <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-pink-50 font-semibold">➕ Đăng bán miễn phí</Link>
+                        <a href={ADMIN_CONTACT.zaloUrl} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}
+                          className="block px-4 py-2 hover:bg-blue-50 text-blue-700 font-bold">
+                          💬 Liên hệ Admin (Zalo)
+                        </a>
                         {isAdmin && (
                           <>
                             <div className="my-1 border-t border-pink-100" />
@@ -194,9 +202,15 @@ export default function LayoutShell({ children }) {
               <p className="font-black text-sm text-pink-900 mb-1">🪷 Sàn Mua Bán Miễn Phí 100% · {PLATFORM_DISCLAIMER.title}</p>
               <p className="leading-relaxed text-zinc-800">{PLATFORM_DISCLAIMER.short}</p>
             </div>
-            <Link href="/quy-dinh" className="flex-shrink-0 px-4 py-2 rounded-xl bg-cta-gradient text-white font-extrabold text-xs text-center shadow-sm">
-              ⚖️ Xem Quy Định &amp; Miễn Trừ →
-            </Link>
+            <div className="flex flex-wrap gap-2 flex-shrink-0">
+              <a href={ADMIN_CONTACT.zaloUrl} target="_blank" rel="noreferrer"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs text-center shadow-sm transition-colors">
+                💬 Liên hệ Admin ({ADMIN_CONTACT.phoneDisplay})
+              </a>
+              <Link href="/quy-dinh" className="px-4 py-2 rounded-xl bg-cta-gradient text-white font-extrabold text-xs text-center shadow-sm">
+                ⚖️ Quy Định &amp; Miễn Trừ →
+              </Link>
+            </div>
           </div>
 
           <div className="hidden md:grid grid-cols-4 gap-6 text-xs text-zinc-600 pt-2">
@@ -217,10 +231,33 @@ export default function LayoutShell({ children }) {
               <Link href="/quy-dinh" className="block hover:text-pink-700 font-bold text-pink-800">⚖️ Quy định &amp; Miễn trừ trách nhiệm</Link>
               <Link href="/dang-bai" className="block hover:text-pink-700">➕ Mở gian hàng &amp; Đăng bán 0đ</Link>
               <Link href="/dashboard" className="block hover:text-pink-700">🏪 Kênh Nhà Hàng / Báo giá ship</Link>
+              <a href={ADMIN_CONTACT.zaloUrl} target="_blank" rel="noreferrer" className="block text-blue-700 hover:text-blue-800 font-bold">
+                💬 Liên hệ Admin (Zalo: {ADMIN_CONTACT.phoneDisplay})
+              </a>
             </div>
           </div>
         </div>
       </footer>
+
+
+      {/* Nút nổi Liên hệ Admin qua Zalo — gọn nhẹ, không che thanh điều hướng mobile */}
+      <a
+        href={ADMIN_CONTACT.zaloUrl}
+        target="_blank"
+        rel="noreferrer"
+        title={`Liên hệ Admin qua Zalo: ${ADMIN_CONTACT.phoneDisplay}`}
+        className={`fixed right-3 sm:right-5 z-30 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs pl-2.5 pr-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full shadow-lg shadow-blue-900/25 border-2 border-white transition-all hover:scale-105 ${
+          pathname?.startsWith('/san-pham/') ? 'bottom-32 sm:bottom-5' : 'bottom-20 md:bottom-5'
+        }`}
+      >
+        <span className="w-6 h-6 rounded-full bg-white text-blue-600 font-black text-[11px] flex items-center justify-center flex-shrink-0">
+          Zalo
+        </span>
+        <span className="leading-tight">
+          <span className="block text-[11px] sm:text-xs font-black">Liên hệ Admin</span>
+          <span className="hidden sm:block text-[10px] text-blue-100 font-semibold">{ADMIN_CONTACT.phoneDisplay}</span>
+        </span>
+      </a>
 
       {/* Mobile Bottom Nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-100 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(190,24,93,0.10)]">

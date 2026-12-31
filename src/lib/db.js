@@ -6,7 +6,7 @@ import {
 import { db } from './firebase'
 import {
   norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE, getSaleInfo,
-  DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
+  ADMIN_CONTACT, DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
 // ── USERS ─────────────────────────────────────────────────────────────────────
@@ -829,12 +829,16 @@ export async function getAdminContact() {
     ])
     const sPay = sellerSnap?.exists() ? (sellerSnap.data().payment || {}) : {}
     const fPay = fbSnap?.exists() ? (fbSnap.data().payment || {}) : {}
+    const zalo = sPay.zaloAdmin || fPay.zaloAdmin || ADMIN_CONTACT.zaloUrl
+    const phone = sPay.phoneAdmin || (zalo || '').replace(/\D/g, '') || ADMIN_CONTACT.phone
     return {
-      zaloAdmin:  sPay.zaloAdmin  || fPay.zaloAdmin  || '',
-      phoneAdmin: sPay.phoneAdmin || (sPay.zaloAdmin || fPay.zaloAdmin || '').replace(/\D/g, '') || '',
+      zaloAdmin:  zalo,
+      phoneAdmin: phone,
       note:       sellerSnap?.exists() ? (sellerSnap.data().note || '') : '',
     }
-  } catch { return { zaloAdmin: '', phoneAdmin: '', note: '' } }
+  } catch {
+    return { zaloAdmin: ADMIN_CONTACT.zaloUrl, phoneAdmin: ADMIN_CONTACT.phone, note: '' }
+  }
 }
 
 export async function getVipSellerConfig() {

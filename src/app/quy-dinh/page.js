@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { PLATFORM_DISCLAIMER, WELLNESS_RULES, FREE_PRODUCT_LIMIT } from '@/lib/constants'
+import { PLATFORM_DISCLAIMER, WELLNESS_RULES, FREE_PRODUCT_LIMIT, ADMIN_CONTACT } from '@/lib/constants'
 
 export const metadata = {
   title: 'Quy Định Hoạt Động & Miễn Trừ Trách Nhiệm | Chợ Chay Hoa Sen Việt Nam',
@@ -53,6 +53,19 @@ export default function QuyDinhPage() {
         <p className="text-xs text-zinc-600 bg-zinc-50 rounded-xl p-3">
           💳 Thanh toán Tiền mặt hoặc Chuyển khoản do hai bên tự thoả thuận. Mỗi tài khoản được đăng miễn phí {FREE_PRODUCT_LIMIT} sản phẩm chay.
         </p>
+      </section>
+
+      <section className="bg-blue-50 border border-blue-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-black text-base text-blue-950">💬 Cần hỗ trợ, góp ý hoặc báo cáo vi phạm?</h2>
+          <p className="text-xs text-blue-900 mt-1">
+            Liên hệ trực tiếp Ban Quản Trị qua Zalo <strong>{ADMIN_CONTACT.phoneDisplay}</strong> để được hỗ trợ nhanh nhất.
+          </p>
+        </div>
+        <a href={ADMIN_CONTACT.zaloUrl} target="_blank" rel="noreferrer"
+          className="flex-shrink-0 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs text-center shadow-sm">
+          💬 Nhắn Zalo Admin ngay →
+        </a>
       </section>
     </div>
   )
