@@ -731,11 +731,20 @@ export async function getVipFbConfig() {
     const snap = await getDoc(doc(db, 'config', 'vip_facebook'))
     if (!snap.exists()) return DEFAULT_VIP_FB_CONFIG
     const d = snap.data()
+    const dp = d.payment || {}
     return {
       ...DEFAULT_VIP_FB_CONFIG, ...d,
       pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing, ...(d.pricing || {}) },
-      payment: { ...DEFAULT_VIP_FB_CONFIG.payment, ...(d.payment || {}) },
-      messages: { ...DEFAULT_VIP_FB_CONFIG.messages, ...(d.messages || {}) },
+      payment: {
+        bank:      dp.bank      || DEFAULT_VIP_FB_CONFIG.payment.bank,
+        account:   dp.account   || DEFAULT_VIP_FB_CONFIG.payment.account,
+        name:      dp.name      || DEFAULT_VIP_FB_CONFIG.payment.name,
+        zaloAdmin: dp.zaloAdmin || DEFAULT_VIP_FB_CONFIG.payment.zaloAdmin,
+      },
+      messages: {
+        yellow: d.messages?.yellow || DEFAULT_VIP_FB_CONFIG.messages.yellow,
+        red:    d.messages?.red    || DEFAULT_VIP_FB_CONFIG.messages.red,
+      },
     }
   } catch { return DEFAULT_VIP_FB_CONFIG }
 }

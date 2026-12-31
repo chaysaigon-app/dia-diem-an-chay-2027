@@ -168,10 +168,10 @@ export const PLATFORM_DISCLAIMER = {
 }
 
 export const VIP_FB_DURATIONS = [
-  { key: '1thang', label: '1 tháng', months: 1, save: '' },
-  { key: '3thang', label: '3 tháng', months: 3, save: 'Tiết kiệm 13%' },
-  { key: '6thang', label: '6 tháng', months: 6, save: 'Tiết kiệm 23%' },
-  { key: '1nam',   label: '1 năm',   months: 12, save: 'Tiết kiệm 33%' },
+  { key: '1thang', label: '1 tháng', months: 1,  save: '' },
+  { key: '3thang', label: '3 tháng', months: 3,  save: '' },
+  { key: '6thang', label: '6 tháng', months: 6,  save: 'Tiết kiệm 33%' },
+  { key: '1nam',   label: '1 năm',   months: 12, save: 'Tiết kiệm 50%' },
 ]
 export const VIP_FB_DURATION_LABEL = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.label]))
 export const VIP_FB_MONTHS = Object.fromEntries(VIP_FB_DURATIONS.map(d => [d.key, d.months]))
@@ -185,8 +185,13 @@ export const DEFAULT_VIP_SELLER_CONFIG = {
 export const DEFAULT_VIP_FB_CONFIG = {
   groupUrl:  'https://www.facebook.com/groups/anchaysaigon',
   groupName: 'Ăn Chay Sài Gòn',
-  pricing:   { '1thang': 50000, '3thang': 130000, '6thang': 230000, '1nam': 400000 },
-  payment:   { bank: '', account: '', name: '', zaloAdmin: '' },
+  pricing:   { '1thang': 100000, '3thang': 300000, '6thang': 400000, '1nam': 600000 },
+  payment:   {
+    bank:      'MB Bank',
+    account:   '0909108890',
+    name:      'NGUYEN THANH PHU',
+    zaloAdmin: 'https://zalo.me/0909108890',
+  },
   messages: {
     yellow: 'Xin chào {tenNick}! 🌿\nGói VIP Group Facebook của bạn sắp hết hạn vào ngày {ngayHetHan}.\nVui lòng gia hạn để tiếp tục được duyệt bài tự động nhé! 🙏',
     red:    'Xin chào {tenNick}! 🌿\nGói VIP Group Facebook của bạn đã hết hạn từ {ngayHetHan}.\nNếu muốn gia hạn lại vui lòng nhắn Admin qua Zalo nhé! 🙏',

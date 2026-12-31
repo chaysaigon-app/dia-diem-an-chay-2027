@@ -6,7 +6,11 @@ import { DEFAULT_VIP_FB_CONFIG, VIP_FB_DURATIONS, fmtVnd, fmtMoney } from '@/lib
 import ImagePicker from '@/components/ImagePicker'
 
 const BENEFITS = [
-  { icon: '✅', text: 'Duyệt bài tự động trong Group Facebook – đăng bài lên ngay, không cần chờ Admin duyệt' },
+  { icon: '✅', text: 'Duyệt bài tự động – không cần chờ admin' },
+  { icon: '📌', text: 'Ưu tiên ghim bài lên đầu group' },
+  { icon: '🏷️', text: 'Badge "Thành viên VIP" trong group' },
+  { icon: '🔔', text: 'Thông báo sự kiện & ưu đãi trước' },
+  { icon: '💬', text: 'Hỗ trợ trực tiếp từ Admin qua Zalo' },
 ]
 
 const inp = 'w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:outline-none focus:border-blue-600'
