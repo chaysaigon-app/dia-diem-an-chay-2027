@@ -37,6 +37,7 @@ export default function AdminVipFacebookPage() {
   const [approveModal, setApproveModal] = useState(null) // request
   const [remindModal, setRemindModal]   = useState(null) // { member, text }
   const [tipModal, setTipModal]         = useState(null) // null | { idx, data }
+  const [showImport, setShowImport]     = useState(false)
 
   const flash = m => { setToast(m); setTimeout(() => setToast(''), 3000) }
 
@@ -44,13 +45,26 @@ export default function AdminVipFacebookPage() {
     setLoading(true)
     try {
       const [mSnap, rSnap, cData, tData] = await Promise.all([
-        getDocs(query(collection(db, 'vip_facebook_members'), orderBy('createdAt', 'desc'))),
-        getDocs(query(collection(db, 'vip_fb_requests'), orderBy('createdAt', 'desc'))),
+        getDocs(collection(db, 'vip_facebook_members')),
+        getDocs(collection(db, 'vip_fb_requests')),
         getVipFbConfig(),
         getGroupTips(),
       ])
-      setMembers(mSnap.docs.map(d => ({ id: d.id, ...d.data() })))
-      setRequests(rSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+      const tsOf = x => x?.seconds || (x?.toDate ? x.toDate().getTime() / 1000 : 0)
+      const normMembers = mSnap.docs.map(d => {
+        const raw = d.data()
+        return {
+          id: d.id,
+          ...raw,
+          hoTen:        raw.hoTen || raw.tenNick || raw.name || '(Chưa có tên)',
+          zalo:         raw.zalo || raw.sdtZalo || raw.sdt || raw.tenZalo || '',
+          linkFacebook: raw.linkFacebook || raw.linkNick || raw.facebookUrl || '',
+        }
+      }).sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt))
+      const normReqs = rSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt))
+      setMembers(normMembers)
+      setRequests(normReqs)
       setCfg(cData)
       setTips(tData)
     } catch (e) { flash('❌ ' + e.message) }
@@ -150,6 +164,77 @@ export default function AdminVipFacebookPage() {
     await saveGroupTips(next); setTips(next); flash('Đã xoá mẹo')
   }
 
+
+  // ── Export JSON backup ──
+  function handleExportJson() {
+    const clean = members.map(m => ({
+      hoTen: m.hoTen || '',
+      zalo: m.zalo || '',
+      linkFacebook: m.linkFacebook || '',
+      email: m.email || '',
+      ghiChu: m.ghiChu || '',
+      duration: m.duration || '1thang',
+      price: m.price ?? null,
+      startedAt: m.startedAt?.toDate ? m.startedAt.toDate().toISOString().slice(0, 10) : '',
+      expiresAt: m.expiresAt?.toDate ? m.expiresAt.toDate().toISOString().slice(0, 10) : '',
+      fbVipInstalled: Boolean(m.fbVipInstalled),
+      billUrl: m.billUrl || '',
+    }))
+    const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `vip-group-fb-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    flash(`📤 Đã xuất sao lưu ${clean.length} thành viên VIP`)
+  }
+
+  // ── Bulk Import from JSON / CSV / Excel pasted rows ──
+  async function handleBulkImport(rows) {
+    const existingKeys = new Set(
+      members.map(m => `${(m.zalo || '').replace(/\D/g, '')}|${(m.linkFacebook || '').toLowerCase().trim()}`)
+    )
+    let added = 0, skipped = 0
+    for (const r of rows) {
+      const hoTen = String(r.hoTen || r.tenNick || r.name || '').trim()
+      const zalo  = String(r.zalo || r.sdtZalo || r.sdt || r.tenZalo || '').trim()
+      const linkFacebook = String(r.linkFacebook || r.linkNick || r.facebookUrl || '').trim()
+      if (!hoTen && !zalo && !linkFacebook) continue
+
+      const dupKey = `${zalo.replace(/\D/g, '')}|${linkFacebook.toLowerCase()}`
+      if ((zalo || linkFacebook) && existingKeys.has(dupKey)) { skipped++; continue }
+      existingKeys.add(dupKey)
+
+      const start = parseFlexibleDate(r.startedAt || r.startDate) || new Date()
+      const dur = ['1thang', '3thang', '6thang', '1nam'].includes(r.duration) ? r.duration : '1thang'
+      const exp = parseFlexibleDate(r.expiresAt || r.endDate) || addMonths(start, VIP_FB_MONTHS[dur] || 1)
+
+      await addDoc(collection(db, 'vip_facebook_members'), {
+        hoTen: hoTen || 'Thành viên VIP',
+        zalo,
+        sdt: zalo,
+        linkFacebook,
+        email: String(r.email || '').trim(),
+        ghiChu: String(r.ghiChu || r.note || '').trim(),
+        duration: dur,
+        price: r.price !== undefined && r.price !== '' && r.price !== null ? Number(String(r.price).replace(/\D/g, '')) : null,
+        startedAt: Timestamp.fromDate(start),
+        expiresAt: Timestamp.fromDate(exp),
+        status: 'active',
+        fbVipInstalled: Boolean(r.fbVipInstalled),
+        billUrl: r.billUrl || null,
+        source: 'import',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+      added++
+    }
+    setShowImport(false)
+    flash(`✅ Đã nhập ${added} thành viên VIP${skipped ? ` (bỏ qua ${skipped} dòng trùng)` : ''}`)
+    loadAll()
+  }
+
   // Sort members: expiring (1..7d) -> expired -> active
   const sortedMembers = members
     .filter(m => {
@@ -205,12 +290,18 @@ export default function AdminVipFacebookPage() {
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
-            <a href={cfg.groupUrl} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
-              🔗 Vào Group FB ↗
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setShowImport(true)} className="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">
+              📥 Nhập dữ liệu cũ / Excel
+            </button>
+            <button onClick={handleExportJson} className="px-3 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">
+              📤 Sao lưu JSON
+            </button>
+            <a href={cfg.groupUrl} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
+              🔗 Group FB ↗
             </a>
             <button onClick={() => setMemberModal({ mode: 'add', data: null })} className="px-3.5 py-2 rounded-xl bg-green-600 text-white text-xs font-extrabold">
-              + Thêm VIP thủ công
+              + Thêm VIP
             </button>
           </div>
         </div>
@@ -315,7 +406,15 @@ export default function AdminVipFacebookPage() {
               <div><label className="text-xs font-bold text-gray-500">Link Group Facebook</label><input value={cfg.groupUrl || ''} onChange={e => setCfg(p => ({ ...p, groupUrl: e.target.value }))} className={inp} /></div>
             </div>
             <div>
-              <p className="font-black text-sm mb-2">💰 Bảng giá gói VIP Group (VNĐ)</p>
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                <p className="font-black text-sm">💰 Bảng giá gói VIP Group (VNĐ)</p>
+                <button
+                  type="button"
+                  onClick={() => setCfg(p => ({ ...p, pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing } }))}
+                  className="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700">
+                  🔄 Đặt lại chuẩn (100k / 300k / 400k / 600k)
+                </button>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {VIP_FB_DURATIONS.map(d => (
                   <div key={d.key}>
@@ -403,6 +502,7 @@ export default function AdminVipFacebookPage() {
           </div>
         )}
         {tipModal && <TipFormModal initial={tipModal.data} onSave={obj => handleSaveTip(obj, tipModal.idx)} onClose={() => setTipModal(null)} />}
+        {showImport && <ImportVipModal onImport={handleBulkImport} onClose={() => setShowImport(false)} />}
       </div>
     </AdminShell>
   )
@@ -486,6 +586,113 @@ function TipFormModal({ initial, onSave, onClose }) {
         <div className="flex gap-2">
           <button type="submit" className="flex-1 py-2.5 rounded-xl bg-green-600 text-white font-black text-sm">💾 Lưu mẹo</button>
           <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-gray-100 font-bold text-sm">Huỷ</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function parseFlexibleDate(val) {
+  if (!val) return null
+  if (typeof val === 'object' && typeof val.seconds === 'number') return new Date(val.seconds * 1000)
+  if (typeof val === 'object' && typeof val._seconds === 'number') return new Date(val._seconds * 1000)
+  const s = String(val).trim()
+  if (!s) return null
+  const vn = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/)
+  if (vn) return new Date(Number(vn[3]), Number(vn[2]) - 1, Number(vn[1]))
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function parseImportText(raw) {
+  const txt = String(raw || '').trim()
+  if (!txt) return []
+  if (txt.startsWith('[') || txt.startsWith('{')) {
+    const parsed = JSON.parse(txt)
+    return Array.isArray(parsed) ? parsed : (parsed.members || parsed.data || [parsed])
+  }
+  const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  const rows = []
+  for (let i = 0; i < lines.length; i++) {
+    const sep = lines[i].includes('\t') ? '\t' : (lines[i].includes(';') ? ';' : ',')
+    const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim())
+    if (i === 0 && /ho\s*ten|họ\s*tên|tennick|zalo|facebook/i.test(cols.join(' '))) continue
+    rows.push({
+      hoTen:          cols[0] || '',
+      zalo:           cols[1] || '',
+      linkFacebook:   cols[2] || '',
+      duration:       cols[3] || '1thang',
+      startedAt:      cols[4] || '',
+      expiresAt:      cols[5] || '',
+      fbVipInstalled: /1|true|x|co|có|đã/i.test(cols[6] || ''),
+      ghiChu:         cols[7] || '',
+    })
+  }
+  return rows
+}
+
+function ImportVipModal({ onImport, onClose }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr]   = useState('')
+
+  function handleFile(e) {
+    const f = e.target.files?.[0]
+    if (!f) return
+    const reader = new FileReader()
+    reader.onload = ev => setText(String(ev.target?.result || ''))
+    reader.readAsText(f, 'utf-8')
+  }
+
+  async function submit(e) {
+    e.preventDefault(); setErr('')
+    try {
+      const rows = parseImportText(text)
+      if (!rows.length) return setErr('Không đọc được dòng dữ liệu nào. Vui lòng kiểm tra lại định dạng.')
+      setBusy(true)
+      await onImport(rows)
+    } catch (ex) {
+      setErr('Lỗi dữ liệu: ' + (ex.message || 'Định dạng chưa hợp lệ'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
+      <form onSubmit={submit} className="bg-white rounded-3xl max-w-xl w-full max-h-[92dvh] overflow-y-auto p-5 space-y-3.5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h3 className="font-black text-base text-blue-950">📥 Nhập Dữ Liệu VIP Group Facebook Hàng Loạt</h3>
+          <button type="button" onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 font-bold">✕</button>
+        </div>
+
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-950 space-y-1.5">
+          <p className="font-extrabold">Hỗ trợ 2 cách nhập (tự lọc trùng Zalo / Link FB):</p>
+          <p>1. <strong>File JSON</strong> xuất từ web cũ hoặc bản sao lưu.</p>
+          <p>2. <strong>Copy dán trực tiếp từ Excel / Google Sheets</strong> hoặc file CSV theo thứ tự cột:</p>
+          <p className="font-mono text-[11px] bg-white rounded-lg px-2.5 py-1.5 border border-blue-100">
+            Họ tên | Zalo | Link FB | Gói (1thang/3thang/6thang/1nam) | Ngày bắt đầu (dd/mm/yyyy) | Ngày hết hạn | Đã cài (co/khong) | Ghi chú
+          </p>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-gray-600 mb-1">Chọn file .json hoặc .csv (tuỳ chọn)</label>
+          <input type="file" accept=".json,.csv,.txt" onChange={handleFile} className="text-xs" />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-gray-600 mb-1">Hoặc dán trực tiếp nội dung JSON / bảng Excel vào đây *</label>
+          <textarea value={text} onChange={e => setText(e.target.value)} rows={8} required
+            placeholder={"Nguyễn Văn A, 0901234567, https://fb.com/a, 1nam, 01/01/2026, 01/01/2027, co, Khách cũ"}
+            className="w-full rounded-xl border border-gray-200 p-3 text-xs font-mono focus:outline-none focus:border-blue-500" />
+        </div>
+
+        {err && <p className="text-xs text-red-600 font-bold bg-red-50 border border-red-200 px-3 py-2 rounded-xl">❌ {err}</p>}
+
+        <div className="flex gap-2">
+          <button type="submit" disabled={busy} className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-black text-sm">
+            {busy ? '⏳ Đang nhập dữ liệu...' : '📥 Nhập vào danh sách VIP'}
+          </button>
+          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm">Huỷ</button>
         </div>
       </form>
     </div>

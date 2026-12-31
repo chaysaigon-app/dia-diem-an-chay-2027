@@ -1,131 +1,188 @@
-// Script TUỲ CHỌN — CHỈ chuyển dữ liệu VIP Group Facebook & Mẹo Group từ Firebase cũ sang mới.
-// KHÔNG kéo dữ liệu quán/sản phẩm cũ của web cũ (web mới chạy sạch từ đầu).
-//
-// Cách chạy:
-//   npm install firebase-admin
-//   Đặt serviceAccount-old.json và serviceAccount-new.json ở thư mục gốc
-//   node scripts/migrate-vip-fb-only.js
+/**
+ * Script chuyển CHỈ dữ liệu VIP Group Facebook & Mẹo Group từ Firebase CŨ sang Firebase MỚI.
+ * KHÔNG đụng vào dữ liệu quán/sản phẩm cũ và KHÔNG đè bảng giá mới 100k/300k/400k/600k.
+ *
+ * Cách chạy (3 bước):
+ *   1. Tải 2 file Private Key (Firebase Console -> Project Settings -> Service accounts -> Generate new private key):
+ *      - Lưu khoá Firebase CŨ thành:  serviceAccount-old.json  (đặt ở thư mục gốc dự án)
+ *      - Lưu khoá Firebase MỚI thành: serviceAccount-new.json  (đặt ở thư mục gốc dự án)
+ *   2. Mở Terminal tại thư mục gốc dự án, chạy:
+ *      npm install firebase-admin
+ *      node scripts/migrate-vip-fb-only.js
+ *   3. Chạy xong xoá 2 file serviceAccount-*.json đi (KHÔNG push lên GitHub).
+ */
 
 const admin = require('firebase-admin')
 const path  = require('path')
+const fs    = require('fs')
+
+const oldKeyPath = path.resolve(__dirname, '../serviceAccount-old.json')
+const newKeyPath = path.resolve(__dirname, '../serviceAccount-new.json')
+
+if (!fs.existsSync(oldKeyPath) || !fs.existsSync(newKeyPath)) {
+  console.error('❌ Thiếu file serviceAccount-old.json hoặc serviceAccount-new.json ở thư mục gốc dự án!')
+  process.exit(1)
+}
 
 const oldApp = admin.initializeApp({
-  credential: admin.credential.cert(require(path.resolve(__dirname, '../serviceAccount-old.json'))),
+  credential: admin.credential.cert(require(oldKeyPath)),
 }, 'old')
 const newApp = admin.initializeApp({
-  credential: admin.credential.cert(require(path.resolve(__dirname, '../serviceAccount-new.json'))),
+  credential: admin.credential.cert(require(newKeyPath)),
 }, 'new')
 
 const oldDb = oldApp.firestore()
 const newDb = newApp.firestore()
 
-async function run() {
-  console.log('\n📘 Bắt đầu chuyển CHỈ dữ liệu VIP Group Facebook + Mẹo Group...\n')
-  const now = admin.firestore.FieldValue.serverTimestamp()
+function toTimestamp(val) {
+  if (!val) return null
+  if (val instanceof admin.firestore.Timestamp) return val
+  if (typeof val.toDate === 'function') return admin.firestore.Timestamp.fromDate(val.toDate())
+  if (typeof val === 'object' && typeof val._seconds === 'number') {
+    return new admin.firestore.Timestamp(val._seconds, val._nanoseconds || 0)
+  }
+  if (typeof val === 'object' && typeof val.seconds === 'number') {
+    return new admin.firestore.Timestamp(val.seconds, val.nanoseconds || 0)
+  }
+  const d = new Date(val)
+  return Number.isNaN(d.getTime()) ? null : admin.firestore.Timestamp.fromDate(d)
+}
 
-  // 1. Thành viên VIP Facebook (gộp vip_facebook_members + vip_members có vipType == vip2)
-  const [fbSnap, oldVipSnap] = await Promise.all([
+function normalizeMember(id, raw, sourceTag) {
+  const hoTen = String(raw.hoTen || raw.tenNick || raw.name || 'Thành viên VIP').trim()
+  const zalo  = String(raw.zalo || raw.sdtZalo || raw.sdt || raw.tenZalo || '').trim()
+  const sdt   = String(raw.sdt || raw.sdtZalo || raw.zalo || '').trim()
+  const linkFacebook = String(raw.linkFacebook || raw.linkNick || raw.facebookUrl || raw.userFacebook || '').trim()
+  const startedAt = toTimestamp(raw.startedAt || raw.startDate || raw.createdAt) || admin.firestore.Timestamp.now()
+  const expiresAt = toTimestamp(raw.expiresAt || raw.endDate)
+  const createdAt = toTimestamp(raw.createdAt) || startedAt
+
+  return {
+    hoTen,
+    zalo,
+    sdt,
+    linkFacebook,
+    email:          String(raw.email || '').trim(),
+    ghiChu:         String(raw.ghiChu || raw.note || '').trim(),
+    duration:       raw.duration || '1thang',
+    price:          raw.price !== undefined && raw.price !== null ? Number(raw.price) : null,
+    startedAt,
+    expiresAt:      expiresAt || startedAt,
+    status:         raw.status || 'active',
+    fbVipInstalled: Boolean(raw.fbVipInstalled),
+    billUrl:        raw.billUrl || null,
+    source:         raw.source || sourceTag,
+    originalId:     raw.originalId || id,
+    createdAt,
+    updatedAt:      admin.firestore.FieldValue.serverTimestamp(),
+  }
+}
+
+async function writeInBatches(ops) {
+  const CHUNK = 400
+  for (let i = 0; i < ops.length; i += CHUNK) {
+    const batch = newDb.batch()
+    for (const op of ops.slice(i, i + CHUNK)) {
+      batch.set(op.ref, op.data, { merge: true })
+    }
+    await batch.commit()
+  }
+}
+
+async function run() {
+  console.log('\n📘 Bắt đầu sao chép dữ liệu VIP Group Facebook từ Firebase CŨ → MỚI...\n')
+
+  const [fbSnap, legacyVipSnap] = await Promise.all([
     oldDb.collection('vip_facebook_members').get(),
-    oldDb.collection('vip_members').where('vipType', '==', 'vip2').get(),
+    oldDb.collection('vip_members').where('vipType', '==', 'vip2').get().catch(() => ({ docs: [] })),
   ])
 
   const seenOrig = new Set()
-  const batch1 = newDb.batch()
-  let countMembers = 0
+  const memberOps = []
 
-  fbSnap.docs.forEach(d => {
-    const m = d.data()
-    if (m.originalId) seenOrig.add(m.originalId)
-    batch1.set(newDb.collection('vip_facebook_members').doc(d.id), { ...m, updatedAt: now })
-    countMembers++
-  })
-
-  oldVipSnap.docs.forEach(d => {
-    if (seenOrig.has(d.id)) return
-    const o = d.data()
-    batch1.set(newDb.collection('vip_facebook_members').doc(`legacy_${d.id}`), {
-      hoTen: o.tenNick || o.userName || o.tenFacebook || '',
-      zalo: o.sdtZalo || o.userZalo || o.userPhone || '',
-      sdt: o.sdtZalo || o.userPhone || '',
-      linkFacebook: o.linkFacebook || o.userFacebook || o.linkNick || '',
-      email: o.email || o.userEmail || '',
-      ghiChu: o.ghiChu || '',
-      duration: o.duration || '1thang',
-      price: o.price ?? null,
-      startedAt: o.startedAt || o.createdAt || now,
-      expiresAt: o.expiresAt || null,
-      status: o.status || 'active',
-      fbVipInstalled: Boolean(o.fbVipInstalled),
-      fbVipAt: o.fbVipAt || null,
-      billUrl: o.billUrl || null,
-      source: 'migrated',
-      createdAt: o.createdAt || now,
-      updatedAt: now,
+  for (const d of fbSnap.docs) {
+    const raw = d.data()
+    if (raw.originalId) seenOrig.add(raw.originalId)
+    seenOrig.add(d.id)
+    memberOps.push({
+      ref: newDb.collection('vip_facebook_members').doc(d.id),
+      data: normalizeMember(d.id, raw, 'migrated_fb'),
     })
-    countMembers++
-  })
-  if (countMembers > 0) await batch1.commit()
-  console.log(`✅ vip_facebook_members : ${countMembers} thành viên`)
+  }
 
-  // 2. Yêu cầu đăng ký VIP Facebook
-  const reqSnap = await oldDb.collection('contact_requests').get()
-  const fbReqs = reqSnap.docs.filter(d => ['vip2', 'vip_facebook'].includes(d.data().service))
-  const batch2 = newDb.batch()
-  fbReqs.forEach(d => {
-    const r = d.data()
-    batch2.set(newDb.collection('vip_fb_requests').doc(d.id), {
-      hoTen: r.hoTen || r.tenNick || r.userName || '',
-      zalo: r.zalo || r.tenZalo || '',
-      sdt: r.sdt || r.sdtZalo || '',
-      linkFacebook: r.linkFacebook || r.userFacebook || '',
-      email: r.email || '',
-      ghiChu: r.ghiChu || '',
-      duration: r.duration || '1thang',
-      price: r.price ?? 0,
-      billUrl: r.billUrl || null,
-      status: r.status || 'pending',
-      adminReply: r.adminReply || '',
-      createdAt: r.createdAt || now,
-      updatedAt: now,
+  for (const d of legacyVipSnap.docs) {
+    if (seenOrig.has(d.id)) continue
+    memberOps.push({
+      ref: newDb.collection('vip_facebook_members').doc(`legacy_${d.id}`),
+      data: normalizeMember(d.id, d.data(), 'migrated_vip2'),
     })
-  })
-  if (fbReqs.length > 0) await batch2.commit()
-  console.log(`✅ vip_fb_requests      : ${fbReqs.length} yêu cầu`)
+  }
 
-  // 3. Cấu hình giá/STK/mẫu nhắc VIP Facebook + Kho mẹo đăng bài Group
-  const [pDoc, payDoc, msgDoc, tipsDoc, vipInfoDoc] = await Promise.all([
-    oldDb.collection('config').doc('vip_pricing').get(),
-    oldDb.collection('config').doc('vip_payment').get(),
-    oldDb.collection('config').doc('vip_messages').get(),
-    oldDb.collection('business_knowledge').doc('dang-bai-facebook-group').get(),
-    oldDb.collection('business_knowledge').doc('thong-tin-vip').get(),
+  await writeInBatches(memberOps)
+  console.log(`✅ Đã chuyển ${memberOps.length} thành viên VIP Group Facebook (vip_facebook_members)`)
+
+  const [newReqSnap, oldContactSnap] = await Promise.all([
+    oldDb.collection('vip_fb_requests').get().catch(() => ({ docs: [] })),
+    oldDb.collection('contact_requests').get().catch(() => ({ docs: [] })),
   ])
 
-  await newDb.collection('config').doc('vip_facebook').set({
-    groupUrl: 'https://www.facebook.com/groups/anchaysaigon',
-    groupName: 'Ăn Chay Sài Gòn',
-    pricing: pDoc.data()?.vip2 || { '1thang': 50000, '3thang': 130000, '6thang': 230000, '1nam': 400000 },
-    payment: payDoc.data() || { bank: '', account: '', name: '', zaloAdmin: '' },
-    messages: msgDoc.data() || { yellow: '', red: '' },
-    updatedAt: now,
-  })
+  const reqOps = []
+  const seenReq = new Set()
 
-  const tips = [
-    ...(tipsDoc.data()?.topics || []).map((t, i) => ({
-      id: t.id || `tip_${i}`, group: 'Mẹo đăng bài & Duyệt bài Group',
-      title: t.title || '', subtitle: t.subtitle || '', contentHtml: t.content || '',
-    })),
-    ...(vipInfoDoc.data()?.topics || []).map((t, i) => ({
-      id: t.id || `vip_${i}`, group: 'Quy định & Thông tin VIP Group',
-      title: t.title || '', subtitle: t.subtitle || '', contentHtml: t.content || '',
-    })),
-  ]
-  if (tips.length > 0) {
-    await newDb.collection('config').doc('group_tips').set({ tips, updatedAt: now })
+  for (const d of newReqSnap.docs) {
+    seenReq.add(d.id)
+    const r = d.data()
+    reqOps.push({
+      ref: newDb.collection('vip_fb_requests').doc(d.id),
+      data: {
+        ...r,
+        createdAt: toTimestamp(r.createdAt) || admin.firestore.Timestamp.now(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+    })
   }
-  console.log(`✅ config/vip_facebook & config/group_tips (${tips.length} mẹo Group)`)
-  console.log('\n🎉 Hoàn tất! Toàn bộ dữ liệu web cũ KHÔNG bị kéo sang — sàn mới chạy sạch 100%.\n')
+
+  for (const d of oldContactSnap.docs) {
+    if (seenReq.has(d.id)) continue
+    const r = d.data()
+    if (r.service !== 'vip2' && r.service !== 'vip_facebook') continue
+    reqOps.push({
+      ref: newDb.collection('vip_fb_requests').doc(d.id),
+      data: {
+        hoTen:        String(r.hoTen || r.userName || r.name || '').trim(),
+        zalo:         String(r.zalo || r.phone || r.userPhone || '').trim(),
+        sdt:          String(r.sdt || r.phone || r.zalo || '').trim(),
+        linkFacebook: String(r.linkFacebook || r.userFacebook || '').trim(),
+        email:        String(r.email || r.userEmail || '').trim(),
+        ghiChu:       String(r.ghiChu || r.message || r.note || '').trim(),
+        duration:     r.duration || '1thang',
+        price:        r.price !== undefined ? Number(r.price) : null,
+        billUrl:      r.billUrl || '',
+        status:       r.status || 'done',
+        adminReply:   r.adminReply || '',
+        createdAt:    toTimestamp(r.createdAt) || admin.firestore.Timestamp.now(),
+        updatedAt:    admin.firestore.FieldValue.serverTimestamp(),
+      },
+    })
+  }
+
+  await writeInBatches(reqOps)
+  console.log(`✅ Đã chuyển ${reqOps.length} yêu cầu đăng ký VIP Facebook (vip_fb_requests)`)
+
+  const tipsSnap = await oldDb.collection('config').doc('group_tips').get().catch(() => null)
+  if (tipsSnap && tipsSnap.exists && Array.isArray(tipsSnap.data()?.tips) && tipsSnap.data().tips.length > 0) {
+    await newDb.collection('config').doc('group_tips').set({
+      tips: tipsSnap.data().tips,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true })
+    console.log(`✅ Đã chuyển ${tipsSnap.data().tips.length} mẹo chăm sóc Group (config/group_tips)`)
+  }
+
+  console.log('\n🎉 HOÀN TẤT! Mở trang /admin/vip-facebook trên web mới để kiểm tra ngay.\n')
   process.exit(0)
 }
 
-run().catch(e => { console.error('❌ Lỗi:', e); process.exit(1) })
+run().catch(err => {
+  console.error('❌ Lỗi khi chuyển dữ liệu:', err)
+  process.exit(1)
+})
