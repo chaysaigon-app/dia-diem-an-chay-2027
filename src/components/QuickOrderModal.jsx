@@ -139,7 +139,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5">
+      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto p-4 sm:p-5 pb-safe">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-black text-lg text-pink-950">🛒 Đặt Hàng Trực Tiếp</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-pink-50 text-pink-700 font-bold">✕</button>

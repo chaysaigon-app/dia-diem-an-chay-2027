@@ -58,7 +58,7 @@ export default function ArticleFormModal({
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">
+      <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-safe shadow-2xl">
         <div className="flex items-center justify-between mb-4 sticky top-0 bg-white pb-2 border-b border-emerald-100 z-10">
           <h3 className="font-black text-lg text-emerald-950">
             {isEdit ? '✏️ Sửa Bài Viết Ăn Chay Sống Khoẻ' : '✍️ Viết Bài Ăn Chay Sống Khoẻ'}

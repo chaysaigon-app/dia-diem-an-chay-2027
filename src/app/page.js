@@ -54,11 +54,11 @@ export default function HomePage() {
       {/* 1. HERO ĐẦM SEN CHAY TỊNH — 8/4 Marketplace Split */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Main Lotus Pond Dawn Hero */}
-        <div className="lg:col-span-8 relative rounded-3xl overflow-hidden text-white p-5 sm:p-8 flex flex-col justify-between min-h-[240px] sm:min-h-[275px] shadow-lg shadow-pink-900/15"
+        <div className="lg:col-span-8 relative rounded-3xl overflow-hidden text-white p-5 sm:p-8 flex flex-col justify-between min-h-[220px] sm:min-h-[275px] shadow-lg shadow-pink-900/15"
           style={{ background: 'linear-gradient(135deg, #500724 0%, #9d174d 42%, #be185d 78%, #065f46 125%)' }}>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#500724]/75 via-[#831843]/40 to-transparent" />
           {/* Custom SVG Đầm Sen Chay Tịnh (Lá sen + Hoa sen nở + Gợn sóng mặt hồ) */}
-          <svg aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 w-72 sm:w-96 h-56 opacity-70" viewBox="0 0 360 220" fill="none">
+          <svg aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 w-52 sm:w-96 h-44 sm:h-56 opacity-45 sm:opacity-75" viewBox="0 0 360 220" fill="none">
             {/* Water ripples */}
             <ellipse cx="255" cy="182" rx="95" ry="20" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
             <ellipse cx="255" cy="182" rx="68" ry="13" stroke="rgba(254,240,138,0.26)" strokeWidth="1.2" />

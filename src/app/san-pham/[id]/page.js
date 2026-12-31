@@ -48,7 +48,7 @@ export default function ProductDetailPage({ params }) {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24 sm:pb-6">
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+      <div className="flex items-center justify-between gap-2 text-xs text-zinc-500 flex-wrap">
         <div className="flex items-center gap-1.5 min-w-0">
           <Link href="/" className="hover:text-pink-700">Trang chủ</Link><span>/</span>
           <Link href="/san-pham" className="hover:text-pink-700">Sản phẩm chay</Link><span>/</span>
@@ -106,7 +106,7 @@ export default function ProductDetailPage({ params }) {
             </p>
           </div>
 
-          <div className="mt-auto hidden sm:flex gap-2.5">
+          <div className="mt-auto hidden md:flex gap-2.5">
             <button onClick={() => setShowOrder(true)}
               className="flex-1 py-3.5 rounded-xl bg-cta-gradient hover:opacity-95 text-white font-black text-sm shadow-lg shadow-pink-500/25">
               🛒 Đặt Hàng Ngay
@@ -148,10 +148,11 @@ export default function ProductDetailPage({ params }) {
 
       <ReviewSection targetType="product" targetId={product.id} />
 
-      <div className="sm:hidden fixed bottom-14 inset-x-0 z-30 bg-white border-t border-pink-100 px-3 py-2 flex items-center gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
-        {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3.5 py-2.5 rounded-xl bg-pink-50 text-pink-700 border border-pink-200 text-xs font-extrabold">💬 Zalo</a>}
-        {tel && <a href={tel} className="px-3.5 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold">📞 Gọi</a>}
-        <button onClick={() => setShowOrder(true)} className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+      {/* Thanh Đặt Hàng cố định sát đáy trên mobile (không đụng BottomNav, hỗ trợ safe-area iPhone) */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-200 px-3 pt-2 pb-safe flex items-center gap-2 shadow-[0_-6px_18px_rgba(131,24,67,0.12)]">
+        {zalo && <a href={zalo} target="_blank" rel="noreferrer" className="px-3 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold whitespace-nowrap">💬 Zalo</a>}
+        {tel && <a href={tel} className="px-3 py-2.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-extrabold whitespace-nowrap">📞 Gọi</a>}
+        <button onClick={() => setShowOrder(true)} className="flex-1 py-3 rounded-xl bg-cta-gradient active:scale-[0.99] text-white font-black text-sm shadow-md">
           🛒 Đặt hàng · {fmtVnd(finalPrice)}
         </button>
       </div>

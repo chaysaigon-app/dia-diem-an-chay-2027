@@ -29,6 +29,7 @@ export default function LayoutShell({ children }) {
   const [kw, setKw]             = useState('')
 
   if (pathname?.startsWith('/admin')) return <>{children}</>
+  const isProductDetail = Boolean(pathname && /^\/san-pham\/[^/]+/.test(pathname))
 
   function submitSearch(e) {
     e.preventDefault()
@@ -39,8 +40,8 @@ export default function LayoutShell({ children }) {
   return (
     <div className="min-h-screen flex flex-col text-zinc-900">
       <header className="sticky top-0 z-40 shadow-md shadow-pink-900/10">
-        {/* Top Utility Strip — Sắc Xanh Lá Sen nâng đỡ đài sen hồng */}
-        <div className="bg-[#064e3b] text-emerald-50 text-[11px] font-semibold border-b border-emerald-700/40">
+        {/* Top Utility Strip — Ẩn trên mobile nhỏ để tiết kiệm không gian màn hình, hiện từ sm trở lên */}
+        <div className="hidden sm:block bg-[#064e3b] text-emerald-50 text-[11px] font-semibold border-b border-emerald-700/40">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-[32px] py-1 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
               <span className="inline-flex items-center gap-1 bg-yellow-300 text-pink-950 font-black px-2.5 py-0.5 rounded-full text-[10px] flex-shrink-0 shadow-sm">
@@ -84,7 +85,7 @@ export default function LayoutShell({ children }) {
             </svg>
           </div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-2.5 sm:gap-5">
+          <div className="relative z-10 max-w-7xl mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-5">
             <Link href="/" className="flex items-center gap-2 flex-shrink-0 group">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white/95 text-pink-600 flex items-center justify-center text-xl sm:text-2xl shadow-md shadow-pink-950/20 ring-2 ring-pink-200/70 group-hover:scale-105 transition-transform">
                 🪷
@@ -100,8 +101,8 @@ export default function LayoutShell({ children }) {
             <div className="flex-1 min-w-0">
               <form onSubmit={submitSearch} className="flex items-center bg-white/95 rounded-2xl p-1 shadow-inner ring-1 ring-pink-200/60">
                 <input value={kw} onChange={e => setKw(e.target.value)}
-                  placeholder="Tìm sản phẩm chay, món ăn chay, nhà hàng thanh tịnh..."
-                  className="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent" />
+                  placeholder="Tìm món chay, quán chay..."
+                  className="flex-1 min-w-0 px-2.5 sm:px-3 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent" />
                 <button type="submit" className="bg-cta-gradient hover:opacity-95 text-white font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-1.5 rounded-xl flex-shrink-0 shadow-sm">
                   🔍
                 </button>
@@ -174,14 +175,14 @@ export default function LayoutShell({ children }) {
           </div>
         </div>
 
-        {/* Clean 3-Tab Sub-Navigation */}
+        {/* Clean 3-Tab Sub-Navigation — Chia đều trên mobile không bị cắt chữ */}
         <div className="relative z-10 bg-white/95 backdrop-blur border-b-2 border-emerald-200/80">
-          <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="max-w-7xl mx-auto px-1.5 sm:px-4 flex items-center sm:gap-2">
             {SUB_NAV.map(item => {
               const active = pathname === item.href || pathname?.startsWith(item.href + '/')
               return (
                 <Link key={item.href} href={item.href}
-                  className={`flex-shrink-0 px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 transition-colors ${
+                  className={`flex-1 sm:flex-none text-center sm:text-left px-1.5 sm:px-4 py-2 sm:py-2.5 text-[11px] sm:text-sm font-extrabold border-b-2 whitespace-nowrap transition-colors ${
                     active ? 'border-emerald-600 text-pink-800 bg-emerald-50/70' : 'border-transparent text-zinc-700 hover:text-pink-800'
                   }`}>
                   {item.label}
@@ -240,27 +241,29 @@ export default function LayoutShell({ children }) {
       </footer>
 
 
-      {/* Nút nổi Liên hệ Admin qua Zalo — gọn nhẹ, không che thanh điều hướng mobile */}
+      {/* Nút nổi Liên hệ Admin qua Zalo — Tròn gọn 44px trên phone (không che sản phẩm), đầy đủ trên máy tính */}
       <a
         href={ADMIN_CONTACT.zaloUrl}
         target="_blank"
         rel="noreferrer"
+        aria-label={`Liên hệ Admin qua Zalo ${ADMIN_CONTACT.phoneDisplay}`}
         title={`Liên hệ Admin qua Zalo: ${ADMIN_CONTACT.phoneDisplay}`}
-        className={`fixed right-3 sm:right-5 z-30 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs pl-2.5 pr-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full shadow-lg shadow-blue-900/25 border-2 border-white transition-all hover:scale-105 ${
-          pathname?.startsWith('/san-pham/') ? 'bottom-32 sm:bottom-5' : 'bottom-20 md:bottom-5'
+        className={`fixed right-3 sm:right-5 z-30 flex items-center justify-center sm:gap-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs w-11 h-11 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2.5 rounded-full shadow-lg shadow-blue-900/25 border-2 border-white transition-all active:scale-95 sm:hover:scale-105 ${
+          isProductDetail ? 'bottom-20 sm:bottom-5' : 'bottom-[74px] md:bottom-5'
         }`}
       >
-        <span className="w-6 h-6 rounded-full bg-white text-blue-600 font-black text-[11px] flex items-center justify-center flex-shrink-0">
+        <span className="w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-white text-blue-600 font-black text-[10px] sm:text-[11px] flex items-center justify-center flex-shrink-0">
           Zalo
         </span>
-        <span className="leading-tight">
-          <span className="block text-[11px] sm:text-xs font-black">Liên hệ Admin</span>
-          <span className="hidden sm:block text-[10px] text-blue-100 font-semibold">{ADMIN_CONTACT.phoneDisplay}</span>
+        <span className="hidden sm:block leading-tight">
+          <span className="block text-xs font-black">Liên hệ Admin</span>
+          <span className="block text-[10px] text-blue-100 font-semibold">{ADMIN_CONTACT.phoneDisplay}</span>
         </span>
       </a>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-100 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(190,24,93,0.10)]">
+      {/* Mobile Bottom Nav (tự ẩn trên trang chi tiết SP để nhường chỗ cho thanh Đặt hàng ngay dưới cùng) */}
+      {!isProductDetail && (
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-pink-100 px-1 pt-1.5 pb-safe flex items-center justify-around shadow-[0_-4px_16px_rgba(190,24,93,0.10)]">
         {BOTTOM_LINKS.map(item => {
           const dest = item.href === '/dashboard' && !user ? '/dang-nhap' : item.href
           const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href)
@@ -277,6 +280,7 @@ export default function LayoutShell({ children }) {
           )
         })}
       </nav>
+      )}
     </div>
   )
 }

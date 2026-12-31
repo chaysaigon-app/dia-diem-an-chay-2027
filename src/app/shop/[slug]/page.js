@@ -219,9 +219,9 @@ export default function UnifiedShopPage({ params }) {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
               <button type="button" onClick={handleOpenAddProduct}
-                className="px-3.5 py-2 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs shadow-sm">
+                className="px-3 py-2.5 sm:py-2 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs shadow-sm text-center">
                 ➕ Thêm sản phẩm
               </button>
               <button type="button" onClick={() => setArtModal({ mode: 'create', article: null })}
@@ -392,13 +392,13 @@ export default function UnifiedShopPage({ params }) {
                 {isOwner && (
                   <div className="mt-1.5 grid grid-cols-3 gap-1 bg-white border border-pink-200 rounded-xl p-1 shadow-sm">
                     <button type="button" onClick={() => setProdModal({ mode: 'edit', product: p })}
-                      className="py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-extrabold">✏️ Sửa</button>
+                      className="py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-extrabold whitespace-nowrap">Sửa</button>
                     <button type="button" onClick={() => handleToggleProduct(p)}
-                      className="py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold">
-                      {p.status === 'paused' ? '👁️ Hiện' : '🙈 Ẩn'}
+                      className="py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
+                      {p.status === 'paused' ? 'Hiện' : 'Ẩn'}
                     </button>
                     <button type="button" onClick={() => handleDeleteProduct(p)}
-                      className="py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold">🗑️ Xoá</button>
+                      className="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold whitespace-nowrap">Xoá</button>
                   </div>
                 )}
               </div>

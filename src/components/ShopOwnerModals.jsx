@@ -79,7 +79,7 @@ export function ShopFormModal({ mode = 'edit', shop, ownerId, isAdmin = false, o
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">
+      <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-safe shadow-2xl">
         <div className="flex items-center justify-between mb-4 sticky top-0 bg-white pb-2 border-b border-pink-100 z-10">
           <h3 className="font-black text-lg text-pink-950">
             {isNew ? '➕ Mở Thêm Gian Hàng / Chi Nhánh Mới' : `✏️ Sửa Gian Hàng: ${shop?.name}`}
@@ -168,13 +168,15 @@ export function ShopFormModal({ mode = 'edit', shop, ownerId, isAdmin = false, o
                 className="text-xs font-extrabold text-pink-700 hover:underline">+ Thêm món</button>
             </div>
             {form.sampleMenu.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                <input value={m.name} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))} placeholder="Tên món" className={inp + ' col-span-5'} />
-                <input value={m.price} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))} placeholder="Giá" className={inp + ' col-span-3'} />
-                <select value={m.category} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))} className={inp + ' col-span-3 px-2'}>
-                  {MENU_CATS.map(c => <option key={c}>{c}</option>)}
-                </select>
-                <button type="button" onClick={() => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.filter((_, i) => i !== idx) }))} className="col-span-1 text-rose-500 font-bold">✕</button>
+              <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center bg-pink-50/40 sm:bg-transparent p-2 sm:p-0 rounded-xl">
+                <input value={m.name} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))} placeholder="Tên món" className={inp + ' col-span-2 sm:col-span-5'} />
+                <input value={m.price} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))} inputMode="numeric" placeholder="Giá" className={inp + ' sm:col-span-3'} />
+                <div className="flex items-center gap-1.5 sm:col-span-4">
+                  <select value={m.category} onChange={e => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))} className={inp + ' px-2 flex-1'}>
+                    {MENU_CATS.map(c => <option key={c}>{c}</option>)}
+                  </select>
+                  <button type="button" onClick={() => setForm(p => ({ ...p, sampleMenu: p.sampleMenu.filter((_, i) => i !== idx) }))} className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 font-bold flex-shrink-0">✕</button>
+                </div>
               </div>
             ))}
           </div>
@@ -274,7 +276,7 @@ export function ProductFormModal({ product = null, shop, sellerId, isVip = false
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">
+      <div className="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-safe shadow-2xl">
         <div className="flex items-center justify-between mb-4 sticky top-0 bg-white pb-2 border-b border-pink-100 z-10">
           <h3 className="font-black text-lg text-pink-950">
             {isEdit ? '✏️ Sửa Sản Phẩm' : `➕ Thêm Sản Phẩm Cho ${shop?.name}`}

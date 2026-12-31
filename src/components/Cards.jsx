@@ -113,18 +113,18 @@ export function ShopCard({ s }) {
       <div className="px-3 pb-3 pt-1 flex gap-1.5 border-t border-pink-50">
         {s.phone && (
           <a href={`tel:${String(s.phone).replace(/\D/g, '')}`}
-            className="flex-1 text-center py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-extrabold">
+            className="flex-1 text-center py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-extrabold whitespace-nowrap">
             📞 Gọi
           </a>
         )}
         {s.address && (
           <a href={buildMapsDir(s)} target="_blank" rel="noreferrer"
-            className="flex-1 text-center py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+            className="flex-1 text-center py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold whitespace-nowrap">
             🧭 Chỉ đường
           </a>
         )}
         <Link href={`/shop/${s.slug || s.id}`}
-          className="flex-1 text-center py-1.5 rounded-lg bg-cta-gradient text-white text-xs font-extrabold">
+          className="flex-1 text-center py-2 rounded-xl bg-cta-gradient text-white text-xs font-extrabold whitespace-nowrap">
           Vào Quán →
         </Link>
       </div>

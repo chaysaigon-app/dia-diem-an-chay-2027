@@ -63,6 +63,8 @@ export default function SanPhamListPage() {
 
   useEffect(() => { fetchList(true) }, [category, region, province, sort, minRating])
 
+  const activeFilterCount = [category, region, province, minPrice || maxPrice, minRating > 0 ? 'r' : ''].filter(Boolean).length
+
   function resetAll() {
     setSearch(''); setCategory(''); setRegion(''); setProvince('')
     setMinPrice(''); setMaxPrice(''); setMinRating(0); setSort('popular')
@@ -154,8 +156,9 @@ export default function SanPhamListPage() {
           <p className="text-xs text-zinc-500">Mua bán miễn phí 0đ phí sàn · Chọn nhận tại nhà hàng hoặc giao tận nơi khi đặt hàng</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setMF(true)} className="lg:hidden px-3.5 py-2 rounded-xl bg-white border border-pink-200 text-pink-800 text-xs font-extrabold">
+          <button onClick={() => setMF(true)} className="lg:hidden px-3.5 py-2 rounded-xl bg-white border-2 border-pink-200 text-pink-800 text-xs font-extrabold flex items-center gap-1.5">
             🎛️ Bộ lọc
+            {activeFilterCount > 0 && <span className="bg-pink-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full leading-none">{activeFilterCount}</span>}
           </button>
           <Link href="/dang-bai" className="bg-cta-gradient text-white text-xs font-black px-4 py-2 rounded-xl shadow-sm">
             + Đăng bán 0đ
@@ -173,15 +176,25 @@ export default function SanPhamListPage() {
           <FilterPanel />
         </aside>
 
-        {/* Mobile Filter Drawer */}
+        {/* Mobile Filter Drawer (dvh + nút Xem kết quả cố định dưới đáy) */}
         {showMobileFilter && (
           <div className="lg:hidden fixed inset-0 z-50 bg-black/55 flex justify-end" onClick={() => setMF(false)}>
-            <div className="w-80 max-w-[85vw] bg-white h-full p-4 overflow-y-auto" onClick={e => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-4">
-                <p className="font-black text-pink-950">🎛️ Bộ lọc sản phẩm</p>
+            <div className="w-80 max-w-[88vw] bg-white h-[100dvh] flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex items-center justify-between px-4 py-3.5 border-b border-pink-100 flex-shrink-0">
+                <p className="font-black text-pink-950">🎛️ Bộ lọc sản phẩm {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</p>
                 <button onClick={() => setMF(false)} className="w-8 h-8 rounded-full bg-pink-50 text-pink-700 font-bold">✕</button>
               </div>
-              <FilterPanel />
+              <div className="flex-1 overflow-y-auto p-4">
+                <FilterPanel />
+              </div>
+              <div className="p-3 pb-safe border-t border-pink-100 bg-white flex gap-2 flex-shrink-0">
+                <button type="button" onClick={() => { resetAll(); setTimeout(() => fetchList(true), 50) }}
+                  className="px-4 py-2.5 rounded-xl bg-zinc-100 text-zinc-700 text-xs font-extrabold">Xoá lọc</button>
+                <button type="button" onClick={() => { fetchList(true); setMF(false) }}
+                  className="flex-1 py-2.5 rounded-xl bg-cta-gradient text-white text-xs font-black shadow">
+                  Xem {items.length} sản phẩm
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -196,6 +209,20 @@ export default function SanPhamListPage() {
                 className="flex-1 rounded-xl border border-pink-100 px-3.5 py-2 text-sm focus:outline-none focus:border-pink-500" />
               <button type="submit" className="bg-cta-gradient text-white font-extrabold text-xs sm:text-sm px-4 py-2 rounded-xl">Tìm</button>
             </form>
+
+            {/* Lọc nhanh danh mục 1 chạm trên điện thoại */}
+            <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button type="button" onClick={() => setCategory('')}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold ${!category ? 'bg-pink-700 text-white' : 'bg-pink-50 text-pink-800'}`}>
+                ✨ Tất cả
+              </button>
+              {PRODUCT_CATS.map(c => (
+                <button key={c.value} type="button" onClick={() => setCategory(c.value)}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold ${category === c.value ? 'bg-pink-700 text-white' : 'bg-pink-50 text-pink-800'}`}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
 
             {/* Shopee Sort Bar */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-pink-50">

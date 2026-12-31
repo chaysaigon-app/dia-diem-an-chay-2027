@@ -345,10 +345,10 @@ export default function DangBaiPage() {
               <button type="button" onClick={() => setSForm(p => ({ ...p, sampleMenu: [...p.sampleMenu, { name: '', price: '', category: 'Món chính' }] }))} className="text-xs font-extrabold text-pink-700">+ Thêm món</button>
             </div>
             {sForm.sampleMenu.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2">
-                <input value={m.name} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))} placeholder="Tên món" className={inp + ' col-span-6'} />
-                <input value={m.price} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))} placeholder="Giá" className={inp + ' col-span-3'} />
-                <select value={m.category} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))} className={inp + ' col-span-3 px-2'}>{MENU_CATS.map(c => <option key={c}>{c}</option>)}</select>
+              <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 gap-2 bg-pink-50/40 sm:bg-transparent p-2 sm:p-0 rounded-xl">
+                <input value={m.name} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, name: e.target.value } : x) }))} placeholder="Tên món" className={inp + ' col-span-2 sm:col-span-6'} />
+                <input value={m.price} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) }))} inputMode="numeric" placeholder="Giá (VNĐ)" className={inp + ' sm:col-span-3'} />
+                <select value={m.category} onChange={e => setSForm(p => ({ ...p, sampleMenu: p.sampleMenu.map((x, i) => i === idx ? { ...x, category: e.target.value } : x) }))} className={inp + ' sm:col-span-3 px-2'}>{MENU_CATS.map(c => <option key={c}>{c}</option>)}</select>
               </div>
             ))}
           </div>
