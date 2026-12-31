@@ -1,9 +1,9 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 import { createOrder } from '@/lib/db'
-import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, fmtVnd, buildZalo, buildMapsDir } from '@/lib/constants'
+import { SHIPPING_METHODS, PAYMENT_METHODS, PLATFORM_DISCLAIMER, MIN_PRODUCT_PRICE, fmtVnd, buildZalo, buildMapsDir } from '@/lib/constants'
 
 export default function QuickOrderModal({ product, shop, defaultShipping, onClose }) {
   const { user, profile } = useAuth()
@@ -16,22 +16,30 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
     defaultShipping && supported.includes(defaultShipping) ? defaultShipping : supported[0]
   )
   const [qty, setQty]           = useState(1)
-  const [phone, setPhone]       = useState(profile?.phone || '')
+  const [phone, setPhone]       = useState('')
   const [address, setAddress]   = useState('')
   const [note, setNote]         = useState('')
-  const [payment, setPayment]   = useState('cash') // cash | transfer
+  const [payment, setPayment]   = useState('cash')
   const [saving, setSaving]     = useState(false)
   const [err, setErr]           = useState('')
   const [doneCode, setDoneCode] = useState('')
+
+  useEffect(() => {
+    if (!profile) return
+    setPhone(prev => prev || profile.phone || profile.zalo || '')
+    setAddress(prev => prev || profile.defaultAddress || '')
+  }, [profile])
 
   const unitPrice = Number(product.price) || 0
   const subtotal  = unitPrice * qty
   const isPickup  = shipping === 'pickup'
   const zaloUrl   = buildZalo(shop?.zalo || shop?.phone || product.shopPhone)
+  const invalidPrice = unitPrice < MIN_PRODUCT_PRICE
 
   async function handleOrder(e) {
     e.preventDefault()
     if (!user) return setErr('Vui lòng đăng nhập để đặt hàng')
+    if (invalidPrice) return setErr('Sản phẩm này chưa có giá hợp lệ nên chưa thể đặt hàng.')
     if (!phone.trim()) return setErr('Vui lòng nhập số điện thoại để nhà hàng liên hệ')
     if (!isPickup && !address.trim()) return setErr('Vui lòng nhập địa chỉ giao tận nơi')
 
@@ -85,8 +93,8 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
             ) : (
               <div className="bg-fuchsia-50 border border-fuchsia-200 rounded-xl p-3 text-xs text-fuchsia-950 text-left space-y-1">
                 <p className="font-extrabold">🚚 Giao tận nơi — Bước tiếp theo:</p>
-                <p>1. Nhà hàng sẽ <strong>gọi điện &amp; gửi báo giá phí giao hàng</strong> trên mục <strong>Đơn mua của tôi</strong>.</p>
-                <p>2. Bạn xem phí giao hàng và bấm <strong>Xác nhận đồng ý</strong> → Nhà hàng mới tiến hành chuẩn bị &amp; giao hàng.</p>
+                <p>1. Nhà hàng sẽ <strong>gọi điện &amp; gửi báo giá phí giao hàng</strong> vào mục <strong>Đơn mua của tôi</strong>.</p>
+                <p>2. Bạn bấm <strong>Đồng ý phí ship</strong> → Nhà hàng chuẩn bị &amp; giao hàng → Hoàn thành.</p>
               </div>
             )}
             {payment === 'transfer' && shop?.bankAccount && (
@@ -97,8 +105,8 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
             )}
             <div className="flex flex-col gap-2 pt-2">
-              <Link href="/don-hang" onClick={onClose} className="w-full py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm">
-                📦 Theo dõi &amp; Xác nhận phí ship
+              <Link href="/dashboard?tab=buying" onClick={onClose} className="w-full py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm">
+                📦 Quản lý đơn mua &amp; Xác nhận phí ship
               </Link>
               {zaloUrl && (
                 <a href={zaloUrl} target="_blank" rel="noreferrer" className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm">
@@ -110,14 +118,26 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
           </div>
         ) : !user ? (
           <div className="text-center py-6 space-y-3">
-            <p className="text-sm text-zinc-600">Đăng nhập để đặt hàng &amp; nhận báo giá giao hàng từ nhà hàng.</p>
-            <Link href="/dang-nhap" onClick={onClose} className="inline-block bg-cta-gradient text-white font-black px-6 py-2.5 rounded-full text-sm">
-              Đăng nhập ngay
-            </Link>
+            <p className="text-sm text-zinc-600">Đăng nhập trong 5 giây để đặt hàng &amp; theo dõi lịch sử mua sắm.</p>
+            <div className="flex gap-2 justify-center">
+              <Link href={`/dang-nhap?redirect=${encodeURIComponent(`/san-pham/${product.id}`)}`} onClick={onClose}
+                className="bg-cta-gradient text-white font-black px-5 py-2.5 rounded-full text-sm">
+                Đăng nhập
+              </Link>
+              <Link href={`/dang-ky?redirect=${encodeURIComponent(`/san-pham/${product.id}`)}`} onClick={onClose}
+                className="bg-purple-50 text-purple-800 border border-purple-200 font-extrabold px-5 py-2.5 rounded-full text-sm">
+                Đăng ký mới
+              </Link>
+            </div>
+          </div>
+        ) : invalidPrice ? (
+          <div className="text-center py-6 space-y-3">
+            <p className="text-3xl">⚠️</p>
+            <p className="text-sm font-bold text-rose-600">Sản phẩm này chưa có giá bán niêm yết hợp lệ.</p>
+            {zaloUrl && <a href={zaloUrl} target="_blank" rel="noreferrer" className="inline-block bg-blue-600 text-white font-bold text-xs px-5 py-2.5 rounded-xl">💬 Nhắn Zalo hỏi nhà hàng</a>}
           </div>
         ) : (
           <form onSubmit={handleOrder} className="space-y-3.5">
-            {/* Product + Qty */}
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-purple-50 border border-purple-100">
               {product.images?.[0]
                 ? <img src={product.images[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
@@ -189,7 +209,6 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
                 className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500" />
             </div>
 
-            {/* Thanh toán: Tiền mặt hoặc Chuyển khoản (tự thoả thuận) */}
             <div>
               <label className="block text-xs font-extrabold text-purple-900 uppercase mb-1.5">2. Hình thức thanh toán (Tự thoả thuận)</label>
               <div className="grid grid-cols-2 gap-2">
@@ -204,7 +223,6 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
             </div>
 
-            {/* Tóm tắt */}
             <div className="border-t border-purple-100 pt-3 text-sm space-y-1">
               <div className="flex justify-between text-zinc-500 text-xs">
                 <span>Tiền hàng ({qty} {product.unit || 'sp'})</span>
@@ -212,9 +230,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
               <div className="flex justify-between text-zinc-500 text-xs">
                 <span>Phí giao hàng</span>
-                <span className="font-bold text-purple-700">
-                  {isPickup ? '0đ (Miễn phí)' : 'Nhà hàng báo giá trước khi giao'}
-                </span>
+                <span className="font-bold text-purple-700">{isPickup ? '0đ (Miễn phí)' : 'Nhà hàng báo giá trước khi giao'}</span>
               </div>
               <div className="flex justify-between font-black text-base pt-1">
                 <span>Tạm tính</span>
@@ -222,10 +238,7 @@ export default function QuickOrderModal({ product, shop, defaultShipping, onClos
               </div>
             </div>
 
-            <p className="text-[11px] text-zinc-400 bg-zinc-50 rounded-xl p-2.5 leading-relaxed">
-              ⚖️ {PLATFORM_DISCLAIMER.short}
-            </p>
-
+            <p className="text-[11px] text-zinc-400 bg-zinc-50 rounded-xl p-2.5 leading-relaxed">⚖️ {PLATFORM_DISCLAIMER.short}</p>
             {err && <p className="text-xs text-rose-600 font-bold">❌ {err}</p>}
 
             <button type="submit" disabled={saving}

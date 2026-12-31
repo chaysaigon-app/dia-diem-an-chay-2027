@@ -2,10 +2,11 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signInWithPopup, signOut, updateProfile,
+  signInWithPopup, signOut, updateProfile, sendPasswordResetEmail,
 } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
-import { ensureUserProfile, getUserProfile } from '@/lib/db'
+import { ensureUserProfile, getUserProfile, updateUserSafe } from '@/lib/db'
+import { friendlyAuthError } from '@/lib/constants'
 
 const AuthContext = createContext({})
 
@@ -34,22 +35,54 @@ export function AuthProvider({ children }) {
   }, [])
 
   async function loginEmail(email, password) {
-    const cred = await signInWithEmailAndPassword(auth, email, password)
-    setProfile(await ensureUserProfile(cred.user))
-    return cred.user
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password)
+      setProfile(await ensureUserProfile(cred.user))
+      return cred.user
+    } catch (e) {
+      throw new Error(friendlyAuthError(e))
+    }
   }
 
-  async function registerEmail({ email, password, displayName, phone }) {
-    const cred = await createUserWithEmailAndPassword(auth, email, password)
-    if (displayName) await updateProfile(cred.user, { displayName })
-    setProfile(await ensureUserProfile(cred.user, { displayName, phone }))
-    return cred.user
+  async function registerEmail({ email, password, displayName, phone, defaultAddress = '' }) {
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password)
+      if (displayName) await updateProfile(cred.user, { displayName })
+      setProfile(await ensureUserProfile(cred.user, { displayName, phone, defaultAddress }))
+      return cred.user
+    } catch (e) {
+      throw new Error(friendlyAuthError(e))
+    }
   }
 
   async function loginGoogle() {
-    const cred = await signInWithPopup(auth, googleProvider)
-    setProfile(await ensureUserProfile(cred.user))
-    return cred.user
+    try {
+      const cred = await signInWithPopup(auth, googleProvider)
+      setProfile(await ensureUserProfile(cred.user))
+      return cred.user
+    } catch (e) {
+      throw new Error(friendlyAuthError(e))
+    }
+  }
+
+  async function resetPassword(email) {
+    try {
+      await sendPasswordResetEmail(auth, email)
+    } catch (e) {
+      throw new Error(friendlyAuthError(e))
+    }
+  }
+
+  async function updateMyProfile(data) {
+    if (!auth.currentUser) throw new Error('Chưa đăng nhập')
+    if (data.displayName || data.photoURL !== undefined) {
+      await updateProfile(auth.currentUser, {
+        displayName: data.displayName ?? auth.currentUser.displayName,
+        photoURL: data.photoURL ?? auth.currentUser.photoURL,
+      }).catch(() => {})
+    }
+    await updateUserSafe(auth.currentUser.uid, data)
+    return refreshProfile(auth.currentUser)
   }
 
   async function logout() {
@@ -61,7 +94,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider value={{
       user, profile, loading,
       isAdmin: profile?.role === 'admin',
-      loginEmail, registerEmail, loginGoogle, logout, refreshProfile,
+      loginEmail, registerEmail, loginGoogle, resetPassword, updateMyProfile, logout, refreshProfile,
     }}>
       {children}
     </AuthContext.Provider>

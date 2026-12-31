@@ -1,11 +1,11 @@
 import {
   collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, startAfter, serverTimestamp,
+  query, where, orderBy, limit, startAfter, serverTimestamp, increment,
   getCountFromServer,
 } from 'firebase/firestore'
 import { db } from './firebase'
 import {
-  norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT,
+  norm, slugify, detectProvince, getRegionByProvince, REGIONS, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE,
   DEFAULT_VIP_FB_CONFIG, DEFAULT_VIP_SELLER_CONFIG, DEFAULT_GROUP_TIPS,
 } from './constants'
 
@@ -26,7 +26,8 @@ export async function ensureUserProfile(user, extra = {}) {
       email: user.email || '',
       photoURL: user.photoURL || '',
       phone: extra.phone || '',
-      zalo: extra.zalo || '',
+      zalo: extra.zalo || extra.phone || '',
+      defaultAddress: extra.defaultAddress || '',
       role: 'user',
       banned: false,
       restricted: false,
@@ -45,7 +46,7 @@ export async function ensureUserProfile(user, extra = {}) {
 
 export async function updateUserSafe(uid, data) {
   const clean = {}
-  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'shopId', 'shopSlug']) {
+  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'defaultAddress', 'shopId', 'shopSlug']) {
     if (data[k] !== undefined) clean[k] = data[k]
   }
   clean.updatedAt = serverTimestamp()
@@ -338,7 +339,10 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     }).catch(() => null)
   }
 
-  const price = form.priceNegotiable ? 0 : (parseInt(String(form.price || 0).replace(/\D/g, '')) || 0)
+  const price = parseInt(String(form.price || 0).replace(/\D/g, '')) || 0
+  if (price < MIN_PRODUCT_PRICE) {
+    throw new Error(`Mọi sản phẩm bắt buộc phải có giá bán (tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ).`)
+  }
   const originalPrice = parseInt(String(form.originalPrice || 0).replace(/\D/g, '')) || 0
   const tags = Array.isArray(form.tags)
     ? form.tags
@@ -358,7 +362,7 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     unit: String(form.unit || '').trim(),
     price,
     originalPrice: originalPrice > price ? originalPrice : 0,
-    priceNegotiable: price === 0,
+    priceNegotiable: false,
     shippingMethods: ['pickup', 'delivery'],
     province: form.province || activeShop?.province || 'Chưa phân loại',
     isVegan: form.isVegan !== false,
@@ -377,6 +381,12 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
 
 export async function updateProduct(id, data) {
   const upd = { ...data, updatedAt: serverTimestamp() }
+  if (data.price !== undefined) {
+    const p = parseInt(String(data.price).replace(/\D/g, '')) || 0
+    if (p < MIN_PRODUCT_PRICE) throw new Error(`Giá bán bắt buộc tối thiểu ${MIN_PRODUCT_PRICE.toLocaleString('vi-VN')}đ.`)
+    upd.price = p
+    upd.priceNegotiable = false
+  }
   if (data.name !== undefined) upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
   await updateDoc(doc(db, 'products', id), upd)
 }
@@ -439,12 +449,42 @@ export async function listAllOrdersAdmin(limitN = 150) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
-export async function updateOrderStatus(orderId, status, cancelReason = '') {
+export async function updateOrderStatus(orderId, status, cancelReason = '', actor = '') {
   const upd = { status, updatedAt: serverTimestamp() }
   if (cancelReason) upd.cancelReason = cancelReason
+  if (status === 'cancelled') {
+    upd.cancelledAt = serverTimestamp()
+    if (actor) upd.cancelledBy = actor
+  }
   if (status === 'shipping') upd.shippedAt = serverTimestamp()
-  if (status === 'completed') upd.completedAt = serverTimestamp()
+  if (status === 'completed') {
+    upd.completedAt = serverTimestamp()
+    if (actor) upd.completedBy = actor
+  }
   await updateDoc(doc(db, 'orders', orderId), upd)
+}
+
+export async function completeOrder(order, actor = 'buyer') {
+  if (!order?.id) return
+  if (order.status === 'completed' || order.status === 'cancelled') return
+  await updateOrderStatus(order.id, 'completed', '', actor)
+  // Tự động cộng lượt đã bán (soldCount) cho từng sản phẩm trong đơn
+  if (Array.isArray(order.items)) {
+    await Promise.all(
+      order.items
+        .filter(it => it.productId)
+        .map(it =>
+          updateDoc(doc(db, 'products', it.productId), {
+            soldCount: increment(Math.max(1, Number(it.qty) || 1)),
+            updatedAt: serverTimestamp(),
+          }).catch(() => {})
+        )
+    )
+  }
+}
+
+export async function cancelOrder(orderId, reason = '', actor = 'buyer') {
+  await updateOrderStatus(orderId, 'cancelled', String(reason || '').trim() || 'Huỷ đơn', actor)
 }
 
 export async function deleteOrder(orderId) { await deleteDoc(doc(db, 'orders', orderId)) }

@@ -34,6 +34,39 @@ export function getRegionByProvince(province = '') {
 
 export const FREE_PRODUCT_LIMIT = 10
 
+export const MIN_PRODUCT_PRICE = 1000
+
+export const CANCEL_REASONS_BUYER = [
+  'Phí giao hàng cao hơn dự kiến',
+  'Đổi ý / muốn đặt món khác',
+  'Nhập nhầm địa chỉ hoặc số lượng',
+  'Chờ nhà hàng phản hồi quá lâu',
+  'Không liên hệ được với nhà hàng',
+]
+
+export const CANCEL_REASONS_SELLER = [
+  'Hết hàng / tạm ngưng món hôm nay',
+  'Không gọi được cho khách hàng để xác nhận',
+  'Khu vực giao hàng quá xa',
+  'Khách hàng yêu cầu huỷ qua điện thoại/Zalo',
+  'Khách không nhận hàng khi giao tới',
+]
+
+export function friendlyAuthError(err) {
+  const code = err?.code || ''
+  if (code.includes('email-already-in-use')) return 'Email này đã được đăng ký. Bạn hãy bấm Đăng nhập nhé.'
+  if (code.includes('invalid-email'))        return 'Địa chỉ email không đúng định dạng.'
+  if (code.includes('weak-password'))        return 'Mật khẩu quá yếu — cần tối thiểu 6 ký tự.'
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+    return 'Email hoặc mật khẩu chưa đúng. Hãy kiểm tra lại hoặc bấm Quên mật khẩu.'
+  }
+  if (code.includes('too-many-requests'))    return 'Bạn thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.'
+  if (code.includes('popup-closed-by-user')) return 'Bạn đã đóng cửa sổ đăng nhập Google.'
+  if (code.includes('unauthorized-domain'))  return 'Tên miền chưa được bật trong Firebase Auth → Authorized domains.'
+  return err?.message || 'Có lỗi xảy ra, vui lòng thử lại.'
+}
+
+
 export const PRODUCT_CATS = [
   { value: 'food',      label: '🍜 Món ăn & Thực phẩm chay' },
   { value: 'seasoning', label: '🧂 Gia vị & Nước chấm' },
@@ -197,7 +230,7 @@ export function slugify(str = '') {
 
 export function fmtVnd(n) {
   const num = Number(n) || 0
-  if (num <= 0) return 'Thoả thuận'
+  if (num <= 0) return 'Chưa cập nhật giá'
   return new Intl.NumberFormat('vi-VN').format(num) + 'đ'
 }
 

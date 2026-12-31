@@ -1,28 +1,32 @@
 'use client'
 import { useEffect, useState } from 'react'
 import AdminShell from '@/components/AdminShell'
-import { listAllOrdersAdmin, updateOrderStatus, deleteOrder } from '@/lib/db'
+import { listAllOrdersAdmin, updateOrderStatus, completeOrder, cancelOrder, deleteOrder } from '@/lib/db'
 import { ORDER_STATUS, PAYMENT_MAP, fmtMoney, fmtDate } from '@/lib/constants'
 
 export default function AdminDonHangPage() {
   const [orders, setOrders]   = useState([])
-  const [shipFilter, setShip] = useState('')
+  const [stFilter, setSt]     = useState('')
 
   async function load() { setOrders(await listAllOrdersAdmin(150)) }
   useEffect(() => { load() }, [])
 
-  const shown = shipFilter ? orders.filter(o => o.shippingMethod === shipFilter) : orders
+  const shown = stFilter ? orders.filter(o => o.status === stFilter) : orders
+  const totalCompletedVal = orders.filter(o => o.status === 'completed').reduce((s, o) => s + (Number(o.totalVnd) || 0), 0)
 
   return (
     <AdminShell title={`📦 Đơn Hàng Toàn Sàn (${orders.length})`}>
       <div className="space-y-4">
-        <div className="flex gap-1.5 flex-wrap">
-          {[['', 'Tất cả'], ['delivery', '🚚 Giao tận nơi'], ['pickup', '🏪 Nhận tại quán']].map(([k, l]) => (
-            <button key={k} onClick={() => setShip(k)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold ${shipFilter === k ? 'bg-cta-gradient text-white' : 'bg-white border border-purple-100 text-zinc-600'}`}>
-              {l}
-            </button>
-          ))}
+        <div className="bg-white rounded-2xl border border-purple-100 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-1.5 flex-wrap">
+            {[['', 'Tất cả'], ['pending', 'Chờ xử lý'], ['quoted', 'Báo phí ship'], ['preparing', 'Chuẩn bị'], ['shipping', 'Đang giao'], ['completed', 'Hoàn thành'], ['cancelled', 'Đã huỷ']].map(([k, l]) => (
+              <button key={k} onClick={() => setSt(k)}
+                className={`px-3 py-1.5 rounded-full text-xs font-extrabold ${stFilter === k ? 'bg-cta-gradient text-white' : 'bg-purple-50 text-purple-800'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs font-bold text-zinc-500">Tổng GMV hoàn thành: <strong className="text-emerald-600 text-sm">{fmtMoney(totalCompletedVal)}</strong></p>
         </div>
 
         <div className="space-y-3">
@@ -43,13 +47,26 @@ export default function AdminDonHangPage() {
                   </div>
                   <p>Khách: <strong>{o.buyerName}</strong> ({o.buyerPhone}) → Nhà hàng: <strong>{o.shopName}</strong></p>
                   <p className="font-black text-rose-600 text-sm">{fmtMoney(o.totalVnd)} ({pm.icon} {pm.label})</p>
+                  {o.status === 'cancelled' && o.cancelReason && (
+                    <p className="text-rose-600">Lý do huỷ ({o.cancelledBy || '—'}): {o.cancelReason}</p>
+                  )}
                 </div>
-                <div className="flex gap-1.5">
-                  <select value={o.status} onChange={e => updateOrderStatus(o.id, e.target.value).then(load)}
-                    className="rounded-lg border border-purple-200 px-2.5 py-1.5 text-xs font-bold bg-white">
+                <div className="flex gap-1.5 flex-wrap items-center">
+                  {!['completed', 'cancelled'].includes(o.status) && (
+                    <>
+                      <button onClick={() => confirm(`Hoàn thành đơn #${o.orderCode}?`) && completeOrder(o, 'admin').then(load)}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">🎉 Hoàn thành</button>
+                      <button onClick={() => {
+                        const r = prompt('Lý do huỷ đơn:', 'Admin huỷ đơn theo yêu cầu')
+                        if (r !== null) cancelOrder(o.id, r, 'admin').then(load)
+                      }} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">❌ Huỷ</button>
+                    </>
+                  )}
+                  <select value={o.status} onChange={e => updateOrderStatus(o.id, e.target.value, '', 'admin').then(load)}
+                    className="rounded-lg border border-purple-200 px-2 py-1.5 text-xs font-bold bg-white">
                     {Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                   </select>
-                  <button onClick={() => confirm('Xoá đơn này?') && deleteOrder(o.id).then(load)} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Xoá</button>
+                  <button onClick={() => confirm('Xoá hẳn đơn này?') && deleteOrder(o.id).then(load)} className="px-2 py-1.5 rounded-lg bg-zinc-100 text-zinc-500 text-xs font-bold">Xoá</button>
                 </div>
               </div>
             )

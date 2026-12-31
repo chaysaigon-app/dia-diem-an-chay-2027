@@ -51,7 +51,7 @@ export default function LayoutShell({ children }) {
               </span>
             </div>
             <div className="hidden md:flex items-center gap-3 flex-shrink-0">
-              <Link href="/dashboard" className="hover:text-yellow-300">Kênh Nhà Hàng</Link>
+              <Link href="/dashboard?tab=selling" className="hover:text-yellow-300">💰 Kênh Bán &amp; Doanh Thu</Link>
               <span className="opacity-30">|</span>
               <Link href="/don-hang" className="hover:text-yellow-300">📦 Đơn Mua Của Tôi</Link>
               {isAdmin && (
@@ -122,10 +122,10 @@ export default function LayoutShell({ children }) {
                           <p className="font-extrabold text-purple-950 truncate">{profile?.displayName || user.displayName}</p>
                           <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
                         </div>
-                        <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🏪 Kênh Nhà Hàng &amp; Báo Giá Ship</Link>
-                        <Link href="/don-hang" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">📦 Đơn mua &amp; Xác nhận ship</Link>
+                        <Link href="/dashboard?tab=buying" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🛍️ Đơn mua &amp; Tiền đã mua</Link>
+                        <Link href="/dashboard?tab=selling" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">💰 Đơn bán &amp; Doanh thu</Link>
+                        <Link href="/dashboard?tab=account" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">👤 Quản lý tài khoản</Link>
                         <Link href="/dang-bai" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">➕ Đăng bán miễn phí</Link>
-                        <Link href="/dang-bai?tab=article" onClick={() => setMenuOpen(false)} className="block px-4 py-2 hover:bg-purple-50 font-semibold">🌿 Viết bài Ăn Chay Sống Khoẻ</Link>
                         {isAdmin && (
                           <>
                             <div className="my-1 border-t border-purple-100" />

@@ -34,22 +34,26 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 3. Sản phẩm chay
+    // 3. Sản phẩm chay — bắt buộc price >= 1000 khi tạo mới
     match /products/{productId} {
       allow read:   if resource.data.status == 'active' || isAdmin()
                     || (isSignedIn() && resource.data.sellerId == uid());
       allow create: if canPost()
                     && request.resource.data.sellerId == uid()
-                    && request.resource.data.featured == false;
+                    && request.resource.data.featured == false
+                    && request.resource.data.price is number
+                    && request.resource.data.price >= 1000;
       allow update: if isAdmin()
                     || (canPost() && resource.data.sellerId == uid()
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['featured', 'sellerId']))
                     || (isSignedIn()
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviewCount', 'updatedAt']));
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviewCount', 'updatedAt']))
+                    || (isSignedIn()
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldCount', 'updatedAt']));
       allow delete: if isAdmin() || (isSignedIn() && resource.data.sellerId == uid());
     }
 
-    // 4. Đơn đặt hàng (2 chiều: báo phí ship -> khách xác nhận)
+    // 4. Đơn đặt hàng (2 chiều: báo phí ship -> khách xác nhận -> giao -> hoàn thành / huỷ)
     match /orders/{orderId} {
       allow read:   if isSignedIn() && (
         resource.data.buyerId == uid() || resource.data.sellerId == uid() || isAdmin()
@@ -91,7 +95,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == uid());
     }
 
-    // 8. Ăn Chay Sống Khoẻ — Nhà hàng / thành viên không bị hạn chế có thể đăng bài
+    // 8. Ăn Chay Sống Khoẻ
     match /articles/{articleId} {
       allow read:   if resource.data.status == 'published' || isAdmin()
                     || (isSignedIn() && resource.data.authorId == uid());
@@ -105,7 +109,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == uid());
     }
 
-    // 9. Báo cáo vi phạm / gian lận (sản phẩm, nhà hàng, bài viết)
+    // 9. Báo cáo vi phạm / gian lận
     match /reports/{reportId} {
       allow create: if isSignedIn() && request.resource.data.reporterId == uid();
       allow read, update, delete: if isAdmin();

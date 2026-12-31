@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { getMyShop, countSellerProducts, createProduct, saveShopProfile, createMemberArticle, getAdminContact } from '@/lib/db'
 import {
   PROVINCES, PRODUCT_CATS, SHOP_TYPES, VEGAN_TYPES, MENU_CATS,
-  WELLNESS_TOPICS, WELLNESS_RULES, FREE_PRODUCT_LIMIT, PLATFORM_DISCLAIMER,
+  WELLNESS_TOPICS, WELLNESS_RULES, FREE_PRODUCT_LIMIT, MIN_PRODUCT_PRICE, PLATFORM_DISCLAIMER, fmtMoney,
   isUserVip, buildZalo, buildTel,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
@@ -88,6 +88,8 @@ export default function DangBaiPage() {
     e.preventDefault(); setErr('')
     if (reachedLimit) { setPop(true); return }
     if (!pForm.name.trim()) return setErr('Vui lòng nhập tên sản phẩm')
+    const priceNum = parseInt(String(pForm.price || 0).replace(/\D/g, '')) || 0
+    if (priceNum < MIN_PRODUCT_PRICE) return setErr(`Mọi sản phẩm bắt buộc phải có giá bán (tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)})`)
     if (!pForm.images.length) return setErr('Vui lòng thêm ít nhất 1 ảnh sản phẩm')
     if (!pForm.province) return setErr('Vui lòng chọn tỉnh / thành phố')
     setSaving(true)
@@ -214,7 +216,11 @@ export default function DangBaiPage() {
               <div><label className={lbl}>Tỉnh / Thành phố *</label><select value={pForm.province} onChange={e => setPForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh thành --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
-              <div><label className={lbl}>Giá bán (VNĐ)</label><input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value }))} inputMode="numeric" placeholder="55000" className={inp} /></div>
+              <div>
+                <label className={lbl}>Giá bán (VNĐ) <span className="text-rose-500">*</span></label>
+                <input value={pForm.price} onChange={e => setPForm(p => ({ ...p, price: e.target.value.replace(/\D/g, '') }))} required min={MIN_PRODUCT_PRICE} inputMode="numeric" placeholder="55000" className={inp + ' font-bold text-rose-600'} />
+                {Number(pForm.price) >= MIN_PRODUCT_PRICE && <p className="text-[11px] font-bold text-purple-700 mt-0.5">{fmtMoney(pForm.price)}</p>}
+              </div>
               <div><label className={lbl}>Giá gốc</label><input value={pForm.originalPrice} onChange={e => setPForm(p => ({ ...p, originalPrice: e.target.value }))} inputMode="numeric" placeholder="65000" className={inp} /></div>
               <div><label className={lbl}>Đơn vị</label><input value={pForm.unit} onChange={e => setPForm(p => ({ ...p, unit: e.target.value }))} placeholder="phần, gói, hộp" className={inp} /></div>
             </div>

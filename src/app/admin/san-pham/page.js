@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import AdminShell from '@/components/AdminShell'
 import { listProducts, updateProduct, deleteProduct, createProduct, parseBulkFile } from '@/lib/db'
-import { fmtVnd } from '@/lib/constants'
+import { fmtVnd, fmtMoney, MIN_PRODUCT_PRICE } from '@/lib/constants'
 
 export default function AdminSanPhamPage() {
   const [items, setItems]   = useState([])
@@ -26,15 +26,27 @@ export default function AdminSanPhamPage() {
     setMsg('')
     try {
       const rows = await parseBulkFile(bulkJson)
-      let ok = 0
+      let ok = 0, skippedPrice = 0
       for (const r of rows) {
         if (!r.name) continue
-        await createProduct('admin', { id: r.shopId || 'admin', name: r.shopName || 'Chợ Chay VN', slug: null, phone: r.shopPhone || '', province: r.province || 'TP. Hồ Chí Minh' }, r, true)
+        const p = parseInt(String(r.price || 0).replace(/\D/g, '')) || 0
+        if (p < MIN_PRODUCT_PRICE) { skippedPrice++; continue }
+        await createProduct('admin', { id: r.shopId || 'admin', name: r.shopName || 'Chợ Chay VN', slug: null, phone: r.shopPhone || '', province: r.province || 'TP. Hồ Chí Minh' }, r, true, true)
         ok++
       }
-      setMsg(`✅ Đã import ${ok} sản phẩm`)
+      setMsg(`✅ Đã import ${ok} sản phẩm${skippedPrice ? ` (bỏ qua ${skippedPrice} dòng thiếu giá <1.000đ)` : ''}`)
       setJson(''); setBulk(false); load()
     } catch (e) { setMsg('❌ ' + e.message) }
+  }
+
+  async function quickEditPrice(p) {
+    const raw = prompt(`Nhập giá bán mới (VNĐ, tối thiểu 1000) cho "${p.name}":`, String(p.price || ''))
+    if (raw === null) return
+    const num = parseInt(raw.replace(/\D/g, '')) || 0
+    if (num < MIN_PRODUCT_PRICE) return alert(`Giá bán phải từ ${fmtMoney(MIN_PRODUCT_PRICE)} trở lên.`)
+    await updateProduct(p.id, { price: num })
+    setMsg(`✅ Đã cập nhật giá "${p.name}" → ${fmtMoney(num)}`)
+    load()
   }
 
   return (
@@ -58,8 +70,9 @@ export default function AdminSanPhamPage() {
 
         {showBulk && (
           <div className="bg-white rounded-2xl border border-purple-100 p-4 space-y-2">
+            <p className="text-xs text-zinc-500">Bắt buộc có trường <code>name</code> và <code>price ≥ 1000</code>.</p>
             <textarea value={bulkJson} onChange={e => setJson(e.target.value)} rows={6}
-              placeholder='[{"name":"Chả lụa chay 500g","price":75000,"category":"food","shippingMethods":["express","standard"],"province":"TP. Hồ Chí Minh"}]'
+              placeholder='[{"name":"Chả lụa chay 500g","price":75000,"category":"food","province":"TP. Hồ Chí Minh"}]'
               className="w-full rounded-xl border border-purple-200 p-3 font-mono text-xs" />
             <button onClick={handleBulk} className="bg-cta-gradient text-white text-xs font-extrabold px-4 py-2 rounded-xl">Chạy Import</button>
           </div>
@@ -71,8 +84,8 @@ export default function AdminSanPhamPage() {
               <tr>
                 <th className="text-left p-3">Sản phẩm</th>
                 <th className="text-left p-3">Nhà hàng / Tỉnh</th>
-                <th className="text-left p-3">Giao hàng</th>
                 <th className="text-left p-3">Giá</th>
+                <th className="text-left p-3">Đã bán</th>
                 <th className="text-right p-3">Thao tác</th>
               </tr>
             </thead>
@@ -91,20 +104,18 @@ export default function AdminSanPhamPage() {
                     </div>
                   </td>
                   <td className="p-3 text-xs"><p className="font-bold">{p.shopName}</p><p className="text-zinc-400">{p.province}</p></td>
-                  <td className="p-3 text-[11px] space-x-1">
-                    {(p.shippingMethods || []).includes('pickup') && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">🏪 Tại quán</span>}
-                    {((p.shippingMethods || []).includes('delivery') || (p.shippingMethods || []).includes('express')) && <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-bold">🚚 Giao tận nơi</span>}
+                  <td className="p-3 whitespace-nowrap">
+                    <span className={`font-black ${Number(p.price) < MIN_PRODUCT_PRICE ? 'text-amber-600' : 'text-rose-600'}`}>{fmtVnd(p.price)}</span>
                   </td>
-                  <td className="p-3 font-black text-rose-600 whitespace-nowrap">{fmtVnd(p.price)}</td>
+                  <td className="p-3 text-xs font-bold text-zinc-600">{p.soldCount || 0}</td>
                   <td className="p-3 text-right whitespace-nowrap space-x-1">
+                    <button onClick={() => quickEditPrice(p)} className="text-xs font-bold px-2 py-1 rounded-lg bg-amber-50 text-amber-800">Sửa giá</button>
                     <button onClick={() => updateProduct(p.id, { featured: !p.featured }).then(load)}
                       className={`text-xs font-bold px-2 py-1 rounded-lg ${p.featured ? 'bg-amber-500 text-white' : 'bg-zinc-100 text-zinc-600'}`}>
                       {p.featured ? '★ Ghim' : '☆ Ghim'}
                     </button>
                     <button onClick={() => updateProduct(p.id, { status: p.status === 'active' ? 'paused' : 'active' }).then(load)}
-                      className="text-xs font-bold px-2 py-1 rounded-lg bg-purple-50 text-purple-700">
-                      {p.status === 'active' ? 'Ẩn' : 'Duyệt'}
-                    </button>
+                      className="text-xs font-bold px-2 py-1 rounded-lg bg-purple-50 text-purple-700">{p.status === 'active' ? 'Ẩn' : 'Duyệt'}</button>
                     <button onClick={() => confirm(`Xoá "${p.name}"?`) && deleteProduct(p.id).then(load)}
                       className="text-xs font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600">Xoá</button>
                   </td>
