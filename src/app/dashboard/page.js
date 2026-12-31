@@ -14,6 +14,8 @@ import {
   isUserVip, fmtVnd, fmtMoney, fmtDate, slugify, buildZalo, buildTel, getSaleInfo,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
+import AddressSelector from '@/components/AddressSelector'
+import { EMPTY_ADDRESS, enrichAddress, isAddressComplete, validateAddressError } from '@/lib/vn-address'
 
 const inp = 'w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600'
 
@@ -52,13 +54,16 @@ export default function DashboardPage() {
   const [priceEdit, setPriceEdit]     = useState(null) // { id, name, price }
 
   // Personal Account Form (Shopee-style)
-  const [accForm, setAccForm]         = useState({ displayName: '', phone: '', zalo: '', defaultAddress: '', avatar: [] })
+  const [accForm, setAccForm]         = useState({ displayName: '', phone: '', zalo: '', avatar: [] })
+  const [savedAddresses, setSavedAddrs] = useState([])
+  const [showAddAddr, setShowAddAddr]   = useState(false)
+  const [newAddrForm, setNewAddrForm]   = useState({ label: 'Nhà riêng', recipientName: '', phone: '', addressDetail: EMPTY_ADDRESS })
   const [savingAcc, setSavingAcc]     = useState(false)
 
   // Shop Form
   const [sForm, setSForm] = useState({
     name: '', slug: '', type: 'restaurant', veganType: 'thuần chay', bio: '',
-    phone: '', zalo: '', facebook: '', province: '', address: '', hours: '07:00 - 21:00',
+    phone: '', zalo: '', facebook: '', province: '', address: '', addressDetail: EMPTY_ADDRESS, hours: '07:00 - 21:00',
     pickupAvailable: true, deliveryAvailable: true,
     bankName: '', bankAccount: '', bankOwner: '',
     logo: [], cover: [], menuPhotos: [], spaceImages: [], sampleMenu: [],
@@ -96,7 +101,7 @@ export default function DashboardPage() {
       setSForm({
         name: s.name || '', slug: s.slug || '', type: s.type || 'restaurant', veganType: s.veganType || 'thuần chay',
         bio: s.bio || '', phone: s.phone || '', zalo: s.zalo || '', facebook: s.facebook || '',
-        province: s.province || '', address: s.address || '', hours: s.hours || '',
+        province: s.province || '', address: s.address || '', addressDetail: s.addressDetail || EMPTY_ADDRESS, hours: s.hours || '',
         pickupAvailable: s.pickupAvailable !== false, deliveryAvailable: s.deliveryAvailable !== false,
         bankName: s.bankName || '', bankAccount: s.bankAccount || '', bankOwner: s.bankOwner || '',
         logo: s.logo ? [s.logo] : [], cover: s.cover ? [s.cover] : [],
@@ -110,9 +115,15 @@ export default function DashboardPage() {
         displayName: profile.displayName || user.displayName || '',
         phone: profile.phone || '',
         zalo: profile.zalo || profile.phone || '',
-        defaultAddress: profile.defaultAddress || '',
         avatar: profile.photoURL ? [profile.photoURL] : [],
       })
+      const list = Array.isArray(profile.savedAddresses) ? profile.savedAddresses : []
+      setSavedAddrs(list)
+      setNewAddrForm(f => ({
+        ...f,
+        recipientName: f.recipientName || profile.displayName || '',
+        phone: f.phone || profile.phone || '',
+      }))
     }
   }
   useEffect(() => { loadAll() }, [user, profile])
@@ -200,7 +211,6 @@ export default function DashboardPage() {
         displayName: accForm.displayName.trim(),
         phone: accForm.phone.trim(),
         zalo: accForm.zalo.trim() || accForm.phone.trim(),
-        defaultAddress: accForm.defaultAddress.trim(),
         photoURL: accForm.avatar[0] || '',
       })
       flash('✅ Đã lưu thông tin tài khoản cá nhân!')
@@ -208,11 +218,81 @@ export default function DashboardPage() {
     setSavingAcc(false)
   }
 
+  async function handleAddSavedAddress(e) {
+    e.preventDefault()
+    if (!newAddrForm.recipientName.trim() || !newAddrForm.phone.trim()) {
+      return alert('Vui lòng nhập tên và số điện thoại người nhận')
+    }
+    const addrErr = validateAddressError(newAddrForm.addressDetail)
+    if (addrErr) return alert(addrErr)
+    const clean = enrichAddress(newAddrForm.addressDetail)
+    const entry = {
+      id: 'addr_' + Date.now(),
+      label: newAddrForm.label.trim() || 'Nhà riêng',
+      recipientName: newAddrForm.recipientName.trim(),
+      phone: newAddrForm.phone.trim(),
+      addressDetail: clean,
+      fullAddress: clean.fullAddress,
+      isDefault: savedAddresses.length === 0,
+    }
+    const next = [...savedAddresses, entry]
+    const def = next.find(a => a.isDefault) || next[0]
+    await updateMyProfile({
+      savedAddresses: next,
+      defaultAddress: def.fullAddress,
+      defaultAddressObj: def.addressDetail,
+    })
+    setSavedAddrs(next)
+    setNewAddrForm({ label: 'Nhà riêng', recipientName: accForm.displayName, phone: accForm.phone, addressDetail: EMPTY_ADDRESS })
+    setShowAddAddr(false)
+    flash('✅ Đã thêm địa chỉ vào Sổ địa chỉ nhận hàng!')
+  }
+
+  async function handleSetDefaultAddr(id) {
+    const next = savedAddresses.map(a => ({ ...a, isDefault: a.id === id }))
+    const def = next.find(a => a.isDefault)
+    await updateMyProfile({
+      savedAddresses: next,
+      defaultAddress: def?.fullAddress || '',
+      defaultAddressObj: def?.addressDetail || null,
+    })
+    setSavedAddrs(next)
+    flash('✅ Đã đặt làm địa chỉ nhận hàng mặc định!')
+  }
+
+  async function handleDeleteSavedAddr(id) {
+    if (!confirm('Xoá địa chỉ này khỏi Sổ địa chỉ?')) return
+    let next = savedAddresses.filter(a => a.id !== id)
+    if (next.length > 0 && !next.some(a => a.isDefault)) next[0] = { ...next[0], isDefault: true }
+    const def = next.find(a => a.isDefault) || null
+    await updateMyProfile({
+      savedAddresses: next,
+      defaultAddress: def?.fullAddress || '',
+      defaultAddressObj: def?.addressDetail || null,
+    })
+    setSavedAddrs(next)
+    flash('Đã xoá địa chỉ')
+  }
+
   async function handleSaveShop(e) {
     e.preventDefault(); setSavingShop(true)
     try {
-      const saved = await saveShopProfile(shop?.id || user.uid, user.uid, { ...sForm, logo: sForm.logo[0] || '', cover: sForm.cover[0] || '' })
-      setShop(saved); flash('✅ Đã lưu hồ sơ Nhà hàng & Gian hàng!')
+      const hasStructured = isAddressComplete(sForm.addressDetail)
+      if (!hasStructured && !sForm.address) {
+        const errTxt = validateAddressError(sForm.addressDetail)
+        setSavingShop(false)
+        return flash('❌ ' + errTxt)
+      }
+      const cleanAddr = hasStructured ? enrichAddress(sForm.addressDetail) : null
+      const saved = await saveShopProfile(shop?.id || user.uid, user.uid, {
+        ...sForm,
+        address: cleanAddr ? cleanAddr.fullAddress : sForm.address,
+        addressDetail: cleanAddr || sForm.addressDetail || null,
+        province: cleanAddr ? (cleanAddr.canonicalProvince || cleanAddr.province) : sForm.province,
+        logo: sForm.logo[0] || '',
+        cover: sForm.cover[0] || '',
+      })
+      setShop(saved); flash('✅ Đã lưu hồ sơ Nhà hàng & Địa chỉ chuẩn!')
     } catch (ex) { flash('❌ ' + ex.message) }
     setSavingShop(false)
   }
@@ -588,7 +668,20 @@ export default function DashboardPage() {
                     <a href={`tel:${o.buyerPhone}`} className="text-pink-700 font-black underline">📞 {o.buyerPhone}</a>
                     {buildZalo(o.buyerPhone) && <a href={buildZalo(o.buyerPhone)} target="_blank" rel="noreferrer" className="ml-2 text-blue-600 font-bold">💬 Zalo</a>}
                   </p>
-                  <p><strong>Địa chỉ:</strong> {o.buyerAddress}</p>
+                  <p className="flex items-start justify-between gap-2 flex-wrap">
+                    <span>
+                      <strong>Địa chỉ:</strong> {o.buyerAddress}
+                      {o.buyerAddressDetail?.ward && (
+                        <span className="ml-1.5 inline-block bg-pink-100 text-pink-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+                          {o.buyerAddressDetail.ward}{o.buyerAddressDetail.province ? `, ${o.buyerAddressDetail.province}` : ''}
+                        </span>
+                      )}
+                    </span>
+                    {o.shippingMethod !== 'pickup' && o.buyerAddress && (
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(o.buyerAddress)}`} target="_blank" rel="noreferrer"
+                        className="text-emerald-700 font-extrabold underline flex-shrink-0">🧭 Xem đường giao</a>
+                    )}
+                  </p>
                   {o.buyerNote && <p><strong>Ghi chú:</strong> {o.buyerNote}</p>}
                   <p><strong>Thanh toán (tự thoả thuận):</strong> {pm.icon} <strong>{pm.label}</strong></p>
                 </div>
@@ -749,10 +842,17 @@ export default function DashboardPage() {
             <div><label className="text-xs font-bold text-zinc-500">Mô hình</label><select value={sForm.type} onChange={e => setSForm(p => ({ ...p, type: e.target.value }))} className={inp}>{SHOP_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
             <div><label className="text-xs font-bold text-zinc-500">Loại chay</label><select value={sForm.veganType} onChange={e => setSForm(p => ({ ...p, veganType: e.target.value }))} className={inp}>{VEGAN_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
             <div><label className="text-xs font-bold text-zinc-500">SĐT / Zalo *</label><input value={sForm.phone} onChange={e => setSForm(p => ({ ...p, phone: e.target.value, zalo: e.target.value }))} required className={inp} /></div>
-            <div><label className="text-xs font-bold text-zinc-500">Tỉnh / Thành phố *</label><select value={sForm.province} onChange={e => setSForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
-            <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Địa chỉ nhà hàng</label><input value={sForm.address} onChange={e => setSForm(p => ({ ...p, address: e.target.value }))} className={inp} /></div>
             <div><label className="text-xs font-bold text-zinc-500">Giờ mở cửa</label><input value={sForm.hours} onChange={e => setSForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} /></div>
-            <div><label className="text-xs font-bold text-zinc-500">Link Facebook</label><input value={sForm.facebook} onChange={e => setSForm(p => ({ ...p, facebook: e.target.value }))} className={inp} /></div>
+            <div className="sm:col-span-2">
+              <AddressSelector
+                value={sForm.addressDetail}
+                onChange={v => setSForm(p => ({ ...p, addressDetail: v, address: v.fullAddress || p.address, province: v.canonicalProvince || p.province }))}
+                label="Địa chỉ Nhà hàng / Nơi nhận hàng (Chọn từ danh sách)"
+                legacyAddress={!sForm.addressDetail?.provinceCode ? sForm.address : ''}
+                required={!sForm.address}
+              />
+            </div>
+            <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Link Facebook</label><input value={sForm.facebook} onChange={e => setSForm(p => ({ ...p, facebook: e.target.value }))} className={inp} /></div>
             <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Giới thiệu</label><textarea value={sForm.bio} onChange={e => setSForm(p => ({ ...p, bio: e.target.value }))} rows={2} className={inp} /></div>
           </div>
 
@@ -789,26 +889,100 @@ export default function DashboardPage() {
         </form>
       )}
 
-      {/* ════════ TAB 5: QUẢN LÝ TÀI KHOẢN CÁ NHÂN NHƯ SHOPEE ════════ */}
+      {/* ════════ TAB 5: QUẢN LÝ TÀI KHOẢN & SỔ ĐỊA CHỈ SHOPEE ════════ */}
       {tab === 'account' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          <form onSubmit={handleSaveAccount} className="md:col-span-8 bg-white rounded-2xl border border-pink-100 p-5 space-y-4 shadow-sm">
-            <h2 className="font-black text-base text-pink-950">👤 Hồ Sơ Tài Khoản &amp; Địa Chỉ Nhận Hàng Mặc Định</h2>
-            <ImagePicker value={accForm.avatar} onChange={v => setAccForm(p => ({ ...p, avatar: v }))} max={1} folder="avatars" label="Ảnh đại diện" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label className="text-xs font-bold text-zinc-500">Họ và tên *</label><input value={accForm.displayName} onChange={e => setAccForm(p => ({ ...p, displayName: e.target.value }))} required className={inp} /></div>
-              <div><label className="text-xs font-bold text-zinc-500">Email đăng nhập</label><input value={user.email || ''} disabled className={inp + ' bg-zinc-50 text-zinc-400'} /></div>
-              <div><label className="text-xs font-bold text-zinc-500">Số điện thoại nhận hàng</label><input value={accForm.phone} onChange={e => setAccForm(p => ({ ...p, phone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
-              <div><label className="text-xs font-bold text-zinc-500">Số Zalo</label><input value={accForm.zalo} onChange={e => setAccForm(p => ({ ...p, zalo: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
-              <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-zinc-500">📍 Địa chỉ nhận hàng mặc định (tự động điền sẵn khi đặt mua)</label>
-                <input value={accForm.defaultAddress} onChange={e => setAccForm(p => ({ ...p, defaultAddress: e.target.value }))} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" className={inp} />
+          <div className="md:col-span-8 space-y-4">
+            {/* Hồ sơ cá nhân */}
+            <form onSubmit={handleSaveAccount} className="bg-white rounded-2xl border border-pink-100 p-5 space-y-4 shadow-sm">
+              <h2 className="font-black text-base text-pink-950">👤 Hồ Sơ Tài Khoản</h2>
+              <ImagePicker value={accForm.avatar} onChange={v => setAccForm(p => ({ ...p, avatar: v }))} max={1} folder="avatars" label="Ảnh đại diện" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label className="text-xs font-bold text-zinc-500">Họ và tên *</label><input value={accForm.displayName} onChange={e => setAccForm(p => ({ ...p, displayName: e.target.value }))} required className={inp} /></div>
+                <div><label className="text-xs font-bold text-zinc-500">Email đăng nhập</label><input value={user.email || ''} disabled className={inp + ' bg-zinc-50 text-zinc-400'} /></div>
+                <div><label className="text-xs font-bold text-zinc-500">Số điện thoại</label><input value={accForm.phone} onChange={e => setAccForm(p => ({ ...p, phone: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
+                <div><label className="text-xs font-bold text-zinc-500">Số Zalo</label><input value={accForm.zalo} onChange={e => setAccForm(p => ({ ...p, zalo: e.target.value }))} inputMode="tel" placeholder="0901234567" className={inp} /></div>
               </div>
+              <button type="submit" disabled={savingAcc} className="w-full py-2.5 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
+                {savingAcc ? '⏳ Đang lưu...' : '💾 Lưu hồ sơ cá nhân'}
+              </button>
+            </form>
+
+            {/* Sổ Địa Chỉ Nhận Hàng chuẩn Shopee */}
+            <div className="bg-white rounded-2xl border border-pink-100 p-5 space-y-3.5 shadow-sm">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 className="font-black text-base text-pink-950">📍 Sổ Địa Chỉ Nhận Hàng ({savedAddresses.length})</h2>
+                  <p className="text-xs text-zinc-500">Chọn chuẩn hành chính 2 cấp: 34 Tỉnh/Thành → Phường/Xã/Đặc khu</p>
+                </div>
+                <button type="button" onClick={() => setShowAddAddr(v => !v)}
+                  className="px-3.5 py-2 rounded-xl bg-cta-gradient text-white text-xs font-black shadow-sm">
+                  {showAddAddr ? '✕ Đóng' : '+ Thêm địa chỉ mới'}
+                </button>
+              </div>
+
+              {showAddAddr && (
+                <form onSubmit={handleAddSavedAddress} className="border-2 border-pink-200 rounded-2xl p-4 space-y-3 bg-pink-50/30">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-500">Loại địa chỉ</label>
+                      <select value={newAddrForm.label} onChange={e => setNewAddrForm(p => ({ ...p, label: e.target.value }))} className={inp}>
+                        <option>Nhà riêng</option><option>Văn phòng</option><option>Khác</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-500">Người nhận *</label>
+                      <input value={newAddrForm.recipientName} onChange={e => setNewAddrForm(p => ({ ...p, recipientName: e.target.value }))} required placeholder="Họ và tên" className={inp} />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-500">SĐT nhận hàng *</label>
+                      <input value={newAddrForm.phone} onChange={e => setNewAddrForm(p => ({ ...p, phone: e.target.value }))} required inputMode="tel" placeholder="0901234567" className={inp} />
+                    </div>
+                  </div>
+                  <AddressSelector
+                    value={newAddrForm.addressDetail}
+                    onChange={v => setNewAddrForm(p => ({ ...p, addressDetail: v }))}
+                    label="Chọn địa chỉ nhận hàng"
+                    required={true}
+                    compact={true}
+                  />
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-cta-gradient text-white font-black text-xs shadow">
+                    💾 Lưu vào Sổ địa chỉ
+                  </button>
+                </form>
+              )}
+
+              {savedAddresses.length === 0 ? (
+                <p className="text-xs text-zinc-400 text-center py-5">Chưa có địa chỉ nào được lưu. Bấm "+ Thêm địa chỉ mới" để đặt hàng 1 chạm!</p>
+              ) : (
+                <div className="space-y-2">
+                  {savedAddresses.map(a => (
+                    <div key={a.id} className={`p-3.5 rounded-2xl border flex flex-wrap items-start justify-between gap-2 text-xs ${a.isDefault ? 'border-pink-400 bg-pink-50/50' : 'border-zinc-200'}`}>
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">{a.label}</span>
+                          <strong className="text-zinc-900">{a.recipientName}</strong>
+                          <span className="text-zinc-500">· {a.phone}</span>
+                          {a.isDefault && <span className="px-2 py-0.5 rounded bg-pink-600 text-white font-black text-[10px]">Mặc định</span>}
+                        </div>
+                        <p className="text-zinc-700 leading-relaxed">{a.fullAddress}</p>
+                      </div>
+                      <div className="flex gap-1.5 flex-shrink-0">
+                        {!a.isDefault && (
+                          <button type="button" onClick={() => handleSetDefaultAddr(a.id)} className="px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700 font-bold">
+                            Đặt mặc định
+                          </button>
+                        )}
+                        <button type="button" onClick={() => handleDeleteSavedAddr(a.id)} className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold">
+                          Xoá
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <button type="submit" disabled={savingAcc} className="w-full py-3 rounded-xl bg-cta-gradient text-white font-black text-sm shadow">
-              {savingAcc ? '⏳ Đang lưu...' : '💾 Lưu thông tin tài khoản'}
-            </button>
-          </form>
+          </div>
 
           <div className="md:col-span-4 space-y-3">
             <div className="bg-white rounded-2xl border border-pink-100 p-5 space-y-3 shadow-sm">
