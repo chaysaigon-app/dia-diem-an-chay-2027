@@ -21,16 +21,17 @@ service cloud.firestore {
       allow delete: if isSignedIn() && get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin';
     }
 
-    // 2. Nhà bán hàng / Nhà hàng chay (cho phép đọc công khai để tránh lỗi permission-denied khi tra slug/doc trống)
+    // 2. Nhà bán hàng / Nhà hàng chay (chủ shop có toàn quyền thêm / sửa / xoá gian hàng của mình)
     match /shops/{shopId} {
       allow read:   if true;
-      allow create: if canPost() && request.resource.data.verified == false;
+      allow create: if isAdmin()
+                    || (canPost() && request.resource.data.verified == false && request.resource.data.ownerId == uid());
       allow update: if isAdmin()
                     || (canPost() && (resource.data.ownerId == uid() || shopId == uid())
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'ownerId']))
                     || (isSignedIn()
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avgRating', 'reviewCount', 'updatedAt']));
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (isSignedIn() && (resource.data.ownerId == uid() || shopId == uid()));
     }
 
     // 3. Sản phẩm chay — bắt buộc price >= 1000 khi tạo mới

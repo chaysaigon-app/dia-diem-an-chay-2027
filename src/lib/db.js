@@ -248,8 +248,43 @@ export async function adminUpdateShop(shopId, data) {
   await updateDoc(doc(db, 'shops', shopId), { ...data, updatedAt: serverTimestamp() })
 }
 
+export async function listMyShops(uid) {
+  if (!uid) return []
+  const map = new Map()
+  try {
+    const direct = await getDoc(doc(db, 'shops', uid))
+    if (direct.exists()) map.set(direct.id, { id: direct.id, ...direct.data() })
+  } catch {}
+  try {
+    const snap = await getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid), limit(20)))
+    snap.docs.forEach(d => map.set(d.id, { id: d.id, ...d.data() }))
+  } catch {}
+  return Array.from(map.values()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+}
+
 export async function deleteShop(shopId) {
   await deleteDoc(doc(db, 'shops', shopId))
+}
+
+export async function deleteShopWithProducts(shopId, ownerId = null, alsoDeleteProducts = true) {
+  if (!shopId) return { remainingShops: [] }
+  if (alsoDeleteProducts) {
+    try {
+      const snap = await getDocs(query(collection(db, 'products'), where('shopId', '==', shopId), limit(200)))
+      await Promise.all(snap.docs.map(d => deleteDoc(doc(db, 'products', d.id)).catch(() => {})))
+    } catch {}
+  }
+  await deleteDoc(doc(db, 'shops', shopId))
+  let remainingShops = []
+  if (ownerId) {
+    remainingShops = (await listMyShops(ownerId)).filter(s => s.id !== shopId)
+    const nextPrimary = remainingShops[0] || null
+    await updateUserSafe(ownerId, {
+      shopId: nextPrimary?.id || null,
+      shopSlug: nextPrimary?.slug || null,
+    }).catch(() => {})
+  }
+  return { remainingShops }
 }
 
 export async function submitClaimRequest({ shopId, shopName, userId, ownerName, ownerPhone, proofImage }) {
@@ -440,7 +475,18 @@ export async function updateProduct(id, data) {
     upd.salePrice = sp
     upd.originalPrice = 0
   }
-  if (data.name !== undefined) upd.searchText = norm(`${data.name} ${data.shopName || ''} ${(data.tags || []).join(' ')}`)
+  if (data.images !== undefined) {
+    upd.images = (data.images || []).filter(u => typeof u === 'string' && u.startsWith('http'))
+  }
+  if (data.tags !== undefined) {
+    upd.tags = Array.isArray(data.tags)
+      ? data.tags
+      : String(data.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+  }
+  if (data.name !== undefined) {
+    upd.name = String(data.name).trim()
+    upd.searchText = norm(`${upd.name} ${data.shopName || ''} ${data.province || ''} ${(upd.tags || []).join(' ')}`)
+  }
   await updateDoc(doc(db, 'products', id), upd)
 }
 
