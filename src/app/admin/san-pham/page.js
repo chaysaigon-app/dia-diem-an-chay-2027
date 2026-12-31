@@ -87,8 +87,7 @@ export default function AdminSanPhamPage() {
             <select value={status} onChange={e => setStatus(e.target.value)} className="rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white">
               <option value="all">Tất cả trạng thái</option>
               <option value="active">Đang bán</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="paused">Tạm ẩn</option>
+                            <option value="paused">Tạm ẩn</option>
             </select>
             <button type="submit" className="bg-cta-gradient text-white text-xs font-bold px-4 py-2 rounded-xl">Lọc</button>
           </form>
@@ -150,7 +149,7 @@ export default function AdminSanPhamPage() {
                         {p.featured ? '★ Ghim' : '☆ Ghim'}
                       </button>
                       <button onClick={() => updateProduct(p.id, { status: p.status === 'active' ? 'paused' : 'active' }).then(load)}
-                        className="text-xs font-bold px-2 py-1 rounded-lg bg-pink-50 text-pink-700">{p.status === 'active' ? 'Ẩn' : 'Duyệt'}</button>
+                        className="text-xs font-bold px-2 py-1 rounded-lg bg-pink-50 text-pink-700">{p.status === 'active' ? 'Ẩn' : 'Hiện lại'}</button>
                       <button onClick={() => confirm(`Xoá "${p.name}"?`) && deleteProduct(p.id).then(load)}
                         className="text-xs font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600">Xoá</button>
                     </td>

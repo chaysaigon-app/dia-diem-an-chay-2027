@@ -28,6 +28,8 @@ export async function ensureUserProfile(user, extra = {}) {
       phone: extra.phone || '',
       zalo: extra.zalo || extra.phone || '',
       defaultAddress: extra.defaultAddress || '',
+      defaultAddressObj: null,
+      savedAddresses: [],
       role: 'user',
       banned: false,
       restricted: false,
@@ -46,7 +48,7 @@ export async function ensureUserProfile(user, extra = {}) {
 
 export async function updateUserSafe(uid, data) {
   const clean = {}
-  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'defaultAddress', 'shopId', 'shopSlug']) {
+  for (const k of ['displayName', 'phone', 'zalo', 'photoURL', 'defaultAddress', 'defaultAddressObj', 'savedAddresses', 'shopId', 'shopSlug']) {
     if (data[k] !== undefined) clean[k] = data[k]
   }
   clean.updatedAt = serverTimestamp()
@@ -90,23 +92,20 @@ export async function isShopSlugFree(slug, currentShopId = null) {
 export async function listShops({ region = '', province = '', type = '', search = '', status = 'active', pageSize = 24, after = null } = {}) {
   const conds = []
   if (status && status !== 'all') conds.push(where('status', '==', status))
-  if (province) conds.push(where('province', '==', province))
-  else if (type) conds.push(where('type', '==', type))
-  conds.push(orderBy('qualityScore', 'desc'))
-
-  const needsClient = Boolean(search || region || (province && type))
-  const fetchLimit = needsClient ? 150 : pageSize
+  const fetchLimit = Math.max(pageSize * 5, 150)
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
   const snap = await getDocs(query(collection(db, 'shops'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
 
+  if (province) items = items.filter(s => s.province === province)
   if (region && !province) {
     const reg = REGIONS.find(r => r.value === region)
     if (reg) items = items.filter(s => reg.provinces.includes(s.province))
   }
-  if (province && type) items = items.filter(s => s.type === type)
+  if (type) items = items.filter(s => s.type === type)
+  items.sort((a, b) => (b.qualityScore || 0) - (a.qualityScore || 0) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
   if (search) {
     const kw = norm(search)
     items = items.filter(s => (s.searchText || norm(`${s.name} ${s.address} ${s.province}`)).includes(kw))
@@ -149,7 +148,11 @@ export async function saveShopProfile(shopId, ownerId, form, isAdmin = false) {
     type: form.type || 'restaurant',
     veganType: (form.veganType || 'thuần chay').toLowerCase().trim(),
     priceRange: parseInt(form.priceRange) || 2,
-    address: String(form.address || '').trim(),
+    address: String(form.addressDetail?.fullAddress || form.address || '').trim(),
+    addressDetail: form.addressDetail || null,
+    district: form.addressDetail?.district || form.district || '',
+    ward: form.addressDetail?.ward || form.ward || '',
+    street: form.addressDetail?.street || form.street || '',
     province,
     region,
     phone: String(form.phone || '').trim(),
@@ -250,38 +253,32 @@ export async function listProducts({
   sort = 'popular', // popular | newest | bestselling | rating | price_asc | price_desc
   sellerId = '', shopId = '', status = 'active', pageSize = 20, after = null,
 } = {}) {
+  // Truy vấn đơn giản 1 điều kiện (KHÔNG cần tạo Composite Index trên Firebase mới -> sản phẩm lên sàn NGAY LẬP TỨC!)
   const conds = []
   if (shopId) {
     conds.push(where('shopId', '==', shopId))
-    if (status && status !== 'all') conds.push(where('status', '==', status))
-    conds.push(orderBy('createdAt', 'desc'))
   } else if (sellerId) {
     conds.push(where('sellerId', '==', sellerId))
-    if (status && status !== 'all') conds.push(where('status', '==', status))
-    conds.push(orderBy('createdAt', 'desc'))
-  } else {
-    if (status && status !== 'all') conds.push(where('status', '==', status))
-    if (category) conds.push(where('category', '==', category))
-    else if (province) conds.push(where('province', '==', province))
-    if (!category && !province && status === 'active') conds.push(orderBy('featured', 'desc'))
-    conds.push(orderBy('createdAt', 'desc'))
+  } else if (status && status !== 'all') {
+    conds.push(where('status', '==', status))
   }
 
-  const needsClient = Boolean(
-    search || region || (category && province) || minPrice || maxPrice || minRating > 0 || sort !== 'popular'
-  )
-  const fetchLimit = needsClient ? Math.max(pageSize * 5, 100) : pageSize
+  const fetchLimit = Math.max(pageSize * 5, 120)
   if (after) conds.push(startAfter(after))
   conds.push(limit(fetchLimit))
 
   const snap = await getDocs(query(collection(db, 'products'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
 
+  if ((shopId || sellerId) && status && status !== 'all') {
+    items = items.filter(p => p.status === status)
+  }
+  if (category) items = items.filter(p => p.category === category)
+  if (province) items = items.filter(p => p.province === province)
   if (region && !province) {
     const reg = REGIONS.find(r => r.value === region)
     if (reg) items = items.filter(p => reg.provinces.includes(p.province))
   }
-  if (category && province) items = items.filter(p => p.province === province)
   if (minPrice !== '' && Number(minPrice) > 0) items = items.filter(p => getSaleInfo(p).finalPrice >= Number(minPrice))
   if (maxPrice !== '' && Number(maxPrice) > 0) items = items.filter(p => { const fp = getSaleInfo(p).finalPrice; return fp > 0 && fp <= Number(maxPrice) })
   if (minRating > 0) items = items.filter(p => (Number(p.rating) || 0) >= Number(minRating))
@@ -379,7 +376,7 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     reviewCount: 0,
     soldCount: 0,
     featured: false,
-    status: autoActive ? 'active' : 'pending',
+    status: 'active',
     searchText: norm(`${form.name} ${shopName} ${form.province || ''} ${tags.join(' ')}`),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -419,7 +416,7 @@ function makeOrderCode() {
 }
 
 export async function createOrder({
-  buyerId, buyerName, buyerPhone, buyerAddress, buyerNote = '',
+  buyerId, buyerName, buyerPhone, buyerAddress, buyerAddressDetail = null, buyerNote = '',
   sellerId, shopId, shopName, shopPhone,
   items, shippingMethod = 'delivery', paymentMethod = 'cash', bankInfo = null,
 }) {
@@ -427,7 +424,7 @@ export async function createOrder({
   const orderCode = makeOrderCode()
   const ref = await addDoc(collection(db, 'orders'), {
     orderCode,
-    buyerId, buyerName, buyerPhone, buyerAddress, buyerNote,
+    buyerId, buyerName, buyerPhone, buyerAddress, buyerAddressDetail, buyerNote,
     sellerId, shopId: shopId || sellerId, shopName, shopPhone: shopPhone || '',
     items, subtotal, shippingMethod, shippingFee: 0, shippingQuoteNote: '',
     totalVnd: subtotal, paymentMethod, bankInfo: paymentMethod === 'transfer' ? bankInfo : null,
@@ -451,13 +448,13 @@ export async function buyerConfirmShippingQuote(orderId) {
 }
 
 export async function listOrdersByBuyer(buyerId) {
-  const snap = await getDocs(query(collection(db, 'orders'), where('buyerId', '==', buyerId), orderBy('createdAt', 'desc'), limit(50)))
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  const snap = await getDocs(query(collection(db, 'orders'), where('buyerId', '==', buyerId), limit(80)))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
 }
 
 export async function listOrdersBySeller(sellerId) {
-  const snap = await getDocs(query(collection(db, 'orders'), where('sellerId', '==', sellerId), orderBy('createdAt', 'desc'), limit(100)))
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  const snap = await getDocs(query(collection(db, 'orders'), where('sellerId', '==', sellerId), limit(120)))
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
 }
 
 export async function listAllOrdersAdmin(limitN = 150) {
@@ -507,15 +504,12 @@ export async function deleteOrder(orderId) { await deleteDoc(doc(db, 'orders', o
 
 // ── COMMENTS / REVIEWS ────────────────────────────────────────────────────────
 export async function listComments(targetType, targetId, limitN = 50) {
-  const snap = await getDocs(query(
-    collection(db, 'comments'),
-    where('targetType', '==', targetType),
-    where('targetId', '==', targetId),
-    where('status', '==', 'active'),
-    orderBy('createdAt', 'desc'),
-    limit(limitN)
-  ))
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  const snap = await getDocs(query(collection(db, 'comments'), where('targetId', '==', targetId), limit(100)))
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .filter(c => c.targetType === targetType && c.status === 'active')
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+    .slice(0, limitN)
 }
 
 export async function listAllCommentsAdmin(limitN = 120) {
@@ -560,12 +554,12 @@ async function recalcTargetStats(targetType, targetId) {
 export async function listArticles({ topic = '', status = 'published', pageSize = 30 } = {}) {
   const conds = []
   if (status && status !== 'all') conds.push(where('status', '==', status))
-  conds.push(orderBy('createdAt', 'desc'))
-  conds.push(limit(pageSize))
+  conds.push(limit(Math.max(pageSize * 3, 100)))
   const snap = await getDocs(query(collection(db, 'articles'), ...conds))
   let items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
   if (topic) items = items.filter(a => (a.topic || a.category) === topic)
-  return items
+  items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+  return items.slice(0, pageSize)
 }
 
 export async function getArticleBySlugOrId(slugOrId) {

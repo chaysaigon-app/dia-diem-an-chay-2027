@@ -87,7 +87,7 @@ export default function LayoutShell({ children }) {
                 <p className="font-black text-base tracking-tight text-white drop-shadow-sm">
                   CHỢ CHAY <span className="text-yellow-200">ĐẦM SEN</span>
                 </p>
-                <p className="text-[10px] text-pink-100 font-bold">Chay Tịnh · Miễn Phí 100%</p>
+                <p className="text-[10px] text-emerald-200 font-extrabold drop-shadow-sm">Chay Tịnh · Miễn Phí 100%</p>
               </div>
             </Link>
 
@@ -100,7 +100,7 @@ export default function LayoutShell({ children }) {
                   🔍
                 </button>
               </form>
-              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1.5 text-[11px] text-white/95">
+              <div className="hidden lg:flex items-center gap-2.5 mt-1 px-1.5 text-[11px] text-white font-semibold drop-shadow-sm">
                 {HOT_KEYWORDS.map(k => (
                   <Link key={k} href={`/san-pham?q=${encodeURIComponent(k)}`} className="hover:text-yellow-200 transition-colors">{k}</Link>
                 ))}
@@ -161,14 +161,14 @@ export default function LayoutShell({ children }) {
         </div>
 
         {/* Clean 3-Tab Sub-Navigation */}
-        <div className="bg-white/95 backdrop-blur border-b border-pink-100">
+        <div className="bg-white/95 backdrop-blur border-b-2 border-emerald-200/80">
           <div className="max-w-7xl mx-auto px-3 sm:px-4 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {SUB_NAV.map(item => {
               const active = pathname === item.href || pathname?.startsWith(item.href + '/')
               return (
                 <Link key={item.href} href={item.href}
                   className={`flex-shrink-0 px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 transition-colors ${
-                    active ? 'border-pink-600 text-pink-700 bg-pink-50/60' : 'border-transparent text-zinc-700 hover:text-pink-800'
+                    active ? 'border-emerald-600 text-pink-800 bg-emerald-50/70' : 'border-transparent text-zinc-700 hover:text-pink-800'
                   }`}>
                   {item.label}
                 </Link>
@@ -181,7 +181,7 @@ export default function LayoutShell({ children }) {
       <main className="flex-1 pb-20 md:pb-10">{children}</main>
 
       {/* Footer — Đầm sen thanh tịnh + Quy định & Miễn trừ */}
-      <footer className="bg-white border-t-4 border-pink-500 mt-10 pb-20 md:pb-0 relative overflow-hidden">
+      <footer className="bg-white border-t-4 border-emerald-600 mt-10 pb-20 md:pb-0 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 py-6 space-y-5 relative z-10">
           <div className="bg-gradient-to-r from-pink-50 via-rose-50/70 to-emerald-50 border border-pink-200 rounded-2xl p-4 text-xs text-pink-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>

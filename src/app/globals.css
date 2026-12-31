@@ -6,9 +6,9 @@ body {
   font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: #fdf6f9;
   background-image:
-    radial-gradient(circle at 8% 12%, rgba(244, 114, 182, 0.10) 0%, transparent 38%),
-    radial-gradient(circle at 92% 18%, rgba(16, 185, 129, 0.08) 0%, transparent 35%),
-    radial-gradient(circle at 50% 95%, rgba(251, 207, 232, 0.18) 0%, transparent 45%);
+    radial-gradient(circle at 8% 12%, rgba(219, 39, 119, 0.08) 0%, transparent 36%),
+    radial-gradient(circle at 92% 16%, rgba(5, 150, 105, 0.11) 0%, transparent 38%),
+    radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.08) 0%, transparent 45%);
   background-attachment: fixed;
   color: #1f1119;
 }
@@ -16,27 +16,24 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Hồng Cánh Sen chủ đạo — chuyển sắc mềm như cánh sen nở sớm */
+/* Hồng Cánh Sen đậm pha Xanh Lá Sen — nền đậm đủ chuẩn tương phản chữ trắng */
 .bg-mall-gradient {
-  background: linear-gradient(135deg, #9d174d 0%, #db2777 48%, #f472b6 100%);
+  background: linear-gradient(125deg, #831843 0%, #be185d 38%, #db2777 62%, #047857 100%);
 }
 
-/* Nút hành động Hồng Cánh Sen đậm sắc nét */
+/* Nút hành động Hồng Cánh Sen đậm */
 .bg-cta-gradient {
   background: linear-gradient(135deg, #be185d 0%, #ec4899 100%);
 }
 
 /* Sắc Xanh Lá Sen mặt hồ thanh tịnh */
 .bg-pond-gradient {
-  background: linear-gradient(135deg, #064e3b 0%, #0f766e 60%, #10b981 100%);
+  background: linear-gradient(135deg, #064e3b 0%, #047857 55%, #0f766e 100%);
 }
 
-/* Hoa văn gợn sóng mặt hồ sen siêu nhẹ */
+/* Chỉ thêm hiệu ứng ánh nước nhẹ qua pseudo-overlay — KHÔNG ghi đè background-image của bg-mall-gradient */
 .lotus-water-bg {
-  background-image:
-    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.14) 0%, transparent 28%),
-    radial-gradient(circle at 85% 25%, rgba(254, 240, 138, 0.16) 0%, transparent 25%),
-    radial-gradient(circle at 75% 85%, rgba(16, 185, 129, 0.22) 0%, transparent 32%);
+  position: relative;
 }
 
 .prose-clean h2, .prose-clean h3 {
