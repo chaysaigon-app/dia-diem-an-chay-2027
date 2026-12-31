@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { initializeApp, getApps, deleteApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
 import {
-  getFirestore, collection, getDocs, query, where, doc, addDoc, setDoc, updateDoc, deleteDoc,
+  getFirestore, collection, getDocs, doc, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -697,6 +697,18 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
 
   const addLog = msg => setLog(prev => [...prev, msg])
 
+  async function safeGetDocs(label, ref) {
+    try {
+      const snap = await getDocs(ref)
+      addLog(`📂 ${label}: tìm thấy ${snap.size} dòng`)
+      return { docs: snap.docs, error: null }
+    } catch (e) {
+      const msg = e?.code || e?.message || String(e)
+      addLog(`⚠️ Lỗi đọc ${label}: ${msg}`)
+      return { docs: [], error: msg }
+    }
+  }
+
   async function runCopy(authMode) {
     setErr(''); setLog([])
     const oldCfg = parseFirebaseConfig(cfgText)
@@ -719,27 +731,38 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
       const oldAuth = getAuth(oldApp)
       const oldDb   = getFirestore(oldApp)
 
+      let cred
       if (authMode === 'google') {
         addLog('🔐 Đang mở cửa sổ đăng nhập Google tài khoản Admin cũ...')
         const prov = new GoogleAuthProvider()
         prov.setCustomParameters({ prompt: 'select_account' })
-        await signInWithPopup(oldAuth, prov)
+        cred = await signInWithPopup(oldAuth, prov)
       } else {
         addLog(`🔐 Đang đăng nhập bằng ${email.trim()}...`)
-        await signInWithEmailAndPassword(oldAuth, email.trim(), password)
+        cred = await signInWithEmailAndPassword(oldAuth, email.trim(), password)
       }
-      addLog('✅ Đăng nhập Firebase cũ thành công! Đang đọc dữ liệu VIP Group Facebook...')
+      // Ép làm mới token để Firestore phụ nhận đúng quyền Auth ngay lập tức
+      await cred.user.getIdToken(true)
+      addLog(`✅ Đã đăng nhập dự án cũ: ${cred.user.email || cred.user.uid}`)
 
-      // 1. Đọc thành viên VIP Group FB (cả vip_facebook_members lẫn vip_members loại vip2)
-      const [fbSnap, legacyVipSnap] = await Promise.all([
-        getDocs(collection(oldDb, 'vip_facebook_members')).catch(() => ({ docs: [] })),
-        getDocs(query(collection(oldDb, 'vip_members'), where('vipType', '==', 'vip2'))).catch(() => ({ docs: [] })),
-      ])
+      // 1. Đọc dữ liệu từ cả vip_facebook_members lẫn vip_members (báo rõ lỗi nếu bị chặn quyền)
+      const fbRes     = await safeGetDocs('vip_facebook_members', collection(oldDb, 'vip_facebook_members'))
+      const legacyRes = await safeGetDocs('vip_members', collection(oldDb, 'vip_members'))
+
+      // Lọc các bản ghi VIP Facebook trong vip_members cũ (vipType == vip2 / vip_facebook hoặc có linkNick/linkFacebook)
+      const legacyFbDocs = legacyRes.docs.filter(d => {
+        const x = d.data()
+        const vt = String(x.vipType || x.type || '').toLowerCase()
+        return vt === 'vip2' || vt === 'vip_facebook' || vt === 'facebook' || Boolean(x.linkNick || x.linkFacebook)
+      })
+      if (legacyRes.docs.length > 0) {
+        addLog(`🔎 Trong vip_members có ${legacyFbDocs.length}/${legacyRes.docs.length} bản ghi thuộc VIP Group Facebook`)
+      }
 
       const seenOrig = new Set()
       let countMembers = 0
 
-      for (const d of fbSnap.docs) {
+      for (const d of fbRes.docs) {
         const raw = d.data()
         if (raw.originalId) seenOrig.add(raw.originalId)
         seenOrig.add(d.id)
@@ -767,7 +790,7 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         countMembers++
       }
 
-      for (const d of legacyVipSnap.docs) {
+      for (const d of legacyFbDocs) {
         if (seenOrig.has(d.id)) continue
         const raw = d.data()
         const startedAt = toClientTimestamp(raw.startedAt || raw.startDate || raw.createdAt) || Timestamp.now()
@@ -793,18 +816,16 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         }, { merge: true })
         countMembers++
       }
-      addLog(`👥 Đã chép ${countMembers} thành viên VIP Group Facebook`)
+      addLog(`👥 Đã chép sang web mới: ${countMembers} thành viên VIP Group Facebook`)
 
       // 2. Đọc đơn đăng ký VIP Facebook (vip_fb_requests + contact_requests)
-      const [newReqSnap, oldContactSnap] = await Promise.all([
-        getDocs(collection(oldDb, 'vip_fb_requests')).catch(() => ({ docs: [] })),
-        getDocs(collection(oldDb, 'contact_requests')).catch(() => ({ docs: [] })),
-      ])
+      const newReqRes     = await safeGetDocs('vip_fb_requests', collection(oldDb, 'vip_fb_requests'))
+      const oldContactRes = await safeGetDocs('contact_requests', collection(oldDb, 'contact_requests'))
 
       const seenReq = new Set()
       let countReqs = 0
 
-      for (const d of newReqSnap.docs) {
+      for (const d of newReqRes.docs) {
         seenReq.add(d.id)
         const r = d.data()
         await setDoc(doc(db, 'vip_fb_requests', d.id), {
@@ -815,7 +836,7 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         countReqs++
       }
 
-      for (const d of oldContactSnap.docs) {
+      for (const d of oldContactRes.docs) {
         if (seenReq.has(d.id)) continue
         const r = d.data()
         if (r.service !== 'vip2' && r.service !== 'vip_facebook') continue
@@ -836,9 +857,22 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         }, { merge: true })
         countReqs++
       }
-      addLog(`📩 Đã chép ${countReqs} đơn đăng ký VIP Facebook`)
+      addLog(`📩 Đã chép sang web mới: ${countReqs} đơn đăng ký VIP Facebook`)
 
       if (oldApp) await deleteApp(oldApp).catch(() => {})
+
+      // Nếu không chép được dòng nào -> GIỮ NGUYÊN CỬA SỔ ĐỂ HIỆN LOG LỖI RÕ RÀNG
+      if (countMembers === 0 && countReqs === 0) {
+        const hasPermErr = [fbRes.error, legacyRes.error, newReqRes.error, oldContactRes.error]
+          .some(e => e && /permission/i.test(e))
+        setErr(hasPermErr
+          ? `Firebase CŨ (${oldCfg.projectId}) từ chối quyền đọc (permission-denied) với tài khoản ${cred.user.email}. Hãy đăng nhập đúng tài khoản Admin của web cũ, hoặc vào Firebase Console dự án cũ → users/${cred.user.uid} kiểm tra role = "admin".`
+          : `Kết nối thành công tới dự án cũ (${oldCfg.projectId}) nhưng cả 4 bảng dữ liệu VIP đều trả về 0 dòng. Kiểm tra lại xem bạn đã dán đúng firebaseConfig của dự án CŨ chưa.`
+        )
+        setBusy(false)
+        return
+      }
+
       onDone(`🎉 Đã kéo xong ${countMembers} thành viên VIP & ${countReqs} đơn đăng ký từ Firebase cũ!`)
     } catch (ex) {
       if (oldApp) await deleteApp(oldApp).catch(() => {})
@@ -858,8 +892,8 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 text-xs text-purple-950 space-y-1.5">
           <p className="font-extrabold">Cách lấy cấu hình Firebase Cũ (30 giây):</p>
           <p>1. Mở <strong>Firebase Console</strong> → chọn <strong>Project Cũ</strong> → bấm ⚙️ <strong>Project settings</strong>.</p>
-          <p>2. Kéo xuống mục <strong>Your apps</strong> → copy nguyên đoạn <code className="bg-white px-1 rounded">const firebaseConfig = {'{'} ... {'}'}</code> (hoặc dán 6 dòng <code className="bg-white px-1 rounded">NEXT_PUBLIC_FIREBASE_*</code> từ Vercel cũ) vào ô bên dưới.</p>
-          <p>3. Bấm nút đăng nhập tài khoản Admin cũ → hệ thống tự kéo toàn bộ VIP Group FB sang web mới (không đè giá mới 100k–600k).</p>
+          <p>2. Kéo xuống mục <strong>Your apps</strong> → copy nguyên đoạn <code className="bg-white px-1 rounded">const firebaseConfig = {'{'} ... {'}'}</code> vào ô bên dưới.</p>
+          <p>3. Bấm đăng nhập bằng <strong>đúng tài khoản Admin của web cũ</strong> → hệ thống tự kéo toàn bộ thành viên &amp; đơn VIP Group FB sang web mới.</p>
         </div>
 
         <div>
@@ -890,12 +924,12 @@ function PullFromOldFirebaseModal({ onDone, onClose }) {
         </div>
 
         {log.length > 0 && (
-          <div className="bg-gray-900 text-emerald-300 rounded-xl p-3 text-[11px] font-mono space-y-1 max-h-32 overflow-y-auto">
+          <div className="bg-gray-900 text-emerald-300 rounded-xl p-3 text-[11px] font-mono space-y-1 max-h-44 overflow-y-auto">
             {log.map((line, i) => <p key={i}>{line}</p>)}
           </div>
         )}
 
-        {err && <p className="text-xs text-red-600 font-bold bg-red-50 border border-red-200 px-3 py-2 rounded-xl">❌ {err}</p>}
+        {err && <p className="text-xs text-red-600 font-bold bg-red-50 border border-red-200 px-3 py-2 rounded-xl leading-relaxed">❌ {err}</p>}
       </div>
     </div>
   )
