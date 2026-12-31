@@ -10,7 +10,7 @@ export default function TinTucDetailPage({ params }) {
   const [article, setArticle] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { getArticleBySlugOrId(slug).then(setArticle).finally(() => setLoading(false)) }, [slug])
+  useEffect(() => { getArticleBySlugOrId(slug).then(setArticle).catch(() => setArticle(null)).finally(() => setLoading(false)) }, [slug])
 
   if (loading) return <div className="max-w-3xl mx-auto p-10 text-center text-zinc-400">⏳ Đang tải bài viết...</div>
   if (!article) return (

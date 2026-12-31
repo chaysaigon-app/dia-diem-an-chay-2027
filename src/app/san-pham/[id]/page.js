@@ -16,17 +16,25 @@ export default function ProductDetailPage({ params }) {
   const [showOrder, setShowOrder] = useState(false)
 
   useEffect(() => {
+    let alive = true
     async function load() {
       setLoading(true)
-      const p = await getProduct(id)
-      setProduct(p)
-      if (p) {
-        const s = await getShopByIdOrSlug(p.shopId || p.shopSlug || p.sellerId).catch(() => null)
-        setShop(s)
+      try {
+        const p = await getProduct(id)
+        if (!alive) return
+        setProduct(p)
+        if (p) {
+          const s = await getShopByIdOrSlug(p.shopSlug || p.shopId || p.sellerId).catch(() => null)
+          if (alive) setShop(s)
+        }
+      } catch {
+        if (alive) setProduct(null)
+      } finally {
+        if (alive) setLoading(false)
       }
-      setLoading(false)
     }
     load()
+    return () => { alive = false }
   }, [id])
 
   if (loading) return <div className="max-w-5xl mx-auto p-10 text-center text-zinc-400">⏳ Đang tải sản phẩm...</div>

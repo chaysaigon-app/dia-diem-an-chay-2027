@@ -23,21 +23,43 @@ export default function UnifiedShopPage({ params }) {
   const [claimBusy, setClaimBusy] = useState(false)
 
   useEffect(() => {
+    let alive = true
     async function load() {
       setLoading(true)
-      const s = await getShopByIdOrSlug(slug)
-      setShop(s)
-      if (s) {
-        const res = await listProducts({ shopId: s.id, status: 'active', pageSize: 40 }).catch(() => ({ items: [] }))
-        setProducts(res.items)
-        // Nếu gian hàng chưa đăng sản phẩm online nhưng có menu tham khảo → mở tab Menu trước cho tiện khách
-        if (res.items.length === 0 && (s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0)) {
-          setTab('menu')
+      try {
+        const s = await getShopByIdOrSlug(slug)
+        if (!alive) return
+        setShop(s)
+        if (s) {
+          const calls = [
+            listProducts({ shopId: s.id, status: 'active', pageSize: 50 }).catch(() => ({ items: [] })),
+          ]
+          // Gộp luôn sản phẩm gắn theo sellerId nếu khác shopId (trường hợp đăng SP trước khi tạo hồ sơ shop)
+          if (s.ownerId && s.ownerId !== s.id) {
+            calls.push(listProducts({ sellerId: s.ownerId, status: 'active', pageSize: 50 }).catch(() => ({ items: [] })))
+          }
+          const results = await Promise.all(calls)
+          if (!alive) return
+          const map = new Map()
+          for (const r of results) {
+            for (const item of (r.items || [])) map.set(item.id, item)
+          }
+          const merged = Array.from(map.values()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+          setProducts(merged)
+          if (merged.length === 0 && (s.sampleMenu?.length > 0 || s.menuPhotos?.length > 0)) {
+            setTab('menu')
+          } else {
+            setTab('products')
+          }
         }
+      } catch {
+        if (alive) setShop(null)
+      } finally {
+        if (alive) setLoading(false)
       }
-      setLoading(false)
     }
     load()
+    return () => { alive = false }
   }, [slug])
 
   if (loading) return <div className="max-w-6xl mx-auto p-10 text-center text-zinc-400">⏳ Đang tải gian hàng...</div>

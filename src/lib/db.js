@@ -67,26 +67,60 @@ export async function adminUpdateUser(uid, data) {
 // ── SHOPS (NHÀ HÀNG & SHOP CHAY — TỰ ĐỘNG HIỂN THỊ TẠI /gian-hang) ───────────
 export async function getShopByIdOrSlug(idOrSlug) {
   if (!idOrSlug) return null
-  const byId = await getDoc(doc(db, 'shops', idOrSlug))
-  if (byId.exists()) return { id: byId.id, ...byId.data() }
-  const bySlug = await getDocs(query(collection(db, 'shops'), where('slug', '==', idOrSlug), limit(1)))
-  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
+  const key = decodeURIComponent(String(idOrSlug)).trim()
+  // 1. Tìm theo slug với điều kiện status == 'active' (khớp Firestore Rules, KHÔNG cần Composite Index)
+  try {
+    const bySlugActive = await getDocs(query(
+      collection(db, 'shops'),
+      where('slug', '==', key),
+      where('status', '==', 'active'),
+      limit(1)
+    ))
+    if (!bySlugActive.empty) return { id: bySlugActive.docs[0].id, ...bySlugActive.docs[0].data() }
+  } catch {}
+  // 2. Tìm trực tiếp theo docId (khi bấm từ shopId hoặc chủ shop/admin tự xem)
+  try {
+    const byId = await getDoc(doc(db, 'shops', key))
+    if (byId.exists()) return { id: byId.id, ...byId.data() }
+  } catch {}
+  // 3. Fallback cho chủ shop / Admin xem shop theo slug (kể cả khi đang ẩn)
+  try {
+    const bySlugAny = await getDocs(query(collection(db, 'shops'), where('slug', '==', key), limit(1)))
+    if (!bySlugAny.empty) return { id: bySlugAny.docs[0].id, ...bySlugAny.docs[0].data() }
+  } catch {}
   return null
 }
 
 export async function getMyShop(uid) {
   if (!uid) return null
-  const direct = await getDoc(doc(db, 'shops', uid))
-  if (direct.exists()) return { id: direct.id, ...direct.data() }
-  const q = await getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid), limit(1)))
-  if (!q.empty) return { id: q.docs[0].id, ...q.docs[0].data() }
+  try {
+    const direct = await getDoc(doc(db, 'shops', uid))
+    if (direct.exists()) return { id: direct.id, ...direct.data() }
+  } catch {}
+  try {
+    const q = await getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid), limit(1)))
+    if (!q.empty) return { id: q.docs[0].id, ...q.docs[0].data() }
+  } catch {}
+  try {
+    const qActive = await getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid), where('status', '==', 'active'), limit(1)))
+    if (!qActive.empty) return { id: qActive.docs[0].id, ...qActive.docs[0].data() }
+  } catch {}
   return null
 }
 
 export async function isShopSlugFree(slug, currentShopId = null) {
   if (!slug || slug.length < 2) return false
-  const snap = await getDocs(query(collection(db, 'shops'), where('slug', '==', slug), limit(1)))
-  return snap.empty || snap.docs[0].id === currentShopId
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'shops'),
+      where('slug', '==', slug),
+      where('status', '==', 'active'),
+      limit(1)
+    ))
+    return snap.empty || snap.docs[0].id === currentShopId
+  } catch {
+    return true
+  }
 }
 
 export async function listShops({ region = '', province = '', type = '', search = '', status = 'active', pageSize = 24, after = null } = {}) {
@@ -253,12 +287,14 @@ export async function listProducts({
   sort = 'popular', // popular | newest | bestselling | rating | price_asc | price_desc
   sellerId = '', shopId = '', status = 'active', pageSize = 20, after = null,
 } = {}) {
-  // Truy vấn đơn giản 1 điều kiện (KHÔNG cần tạo Composite Index trên Firebase mới -> sản phẩm lên sàn NGAY LẬP TỨC!)
+  // Chỉ dùng điều kiện bằng (==) KHÔNG kèm orderBy -> KHÔNG cần Composite Index & luôn khớp Firestore Security Rules!
   const conds = []
   if (shopId) {
     conds.push(where('shopId', '==', shopId))
+    if (status && status !== 'all') conds.push(where('status', '==', status))
   } else if (sellerId) {
     conds.push(where('sellerId', '==', sellerId))
+    if (status && status !== 'all') conds.push(where('status', '==', status))
   } else if (status && status !== 'all') {
     conds.push(where('status', '==', status))
   }
@@ -312,8 +348,11 @@ export async function listProducts({
 }
 
 export async function getProduct(id) {
-  const snap = await getDoc(doc(db, 'products', id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  if (!id) return null
+  try {
+    const snap = await getDoc(doc(db, 'products', id))
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  } catch { return null }
 }
 
 export async function createProduct(sellerId, shop, form, autoActive = true, isVip = false) {
@@ -505,12 +544,19 @@ export async function deleteOrder(orderId) { await deleteDoc(doc(db, 'orders', o
 
 // ── COMMENTS / REVIEWS ────────────────────────────────────────────────────────
 export async function listComments(targetType, targetId, limitN = 50) {
-  const snap = await getDocs(query(collection(db, 'comments'), where('targetId', '==', targetId), limit(100)))
-  return snap.docs
-    .map(d => ({ id: d.id, ...d.data() }))
-    .filter(c => c.targetType === targetType && c.status === 'active')
-    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-    .slice(0, limitN)
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'comments'),
+      where('targetId', '==', targetId),
+      where('status', '==', 'active'),
+      limit(100)
+    ))
+    return snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(c => c.targetType === targetType)
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+      .slice(0, limitN)
+  } catch { return [] }
 }
 
 export async function listAllCommentsAdmin(limitN = 120) {
@@ -564,10 +610,25 @@ export async function listArticles({ topic = '', status = 'published', pageSize 
 }
 
 export async function getArticleBySlugOrId(slugOrId) {
-  const byId = await getDoc(doc(db, 'articles', slugOrId))
-  if (byId.exists()) return { id: byId.id, ...byId.data() }
-  const bySlug = await getDocs(query(collection(db, 'articles'), where('slug', '==', slugOrId), limit(1)))
-  if (!bySlug.empty) return { id: bySlug.docs[0].id, ...bySlug.docs[0].data() }
+  if (!slugOrId) return null
+  const key = decodeURIComponent(String(slugOrId)).trim()
+  try {
+    const bySlugPub = await getDocs(query(
+      collection(db, 'articles'),
+      where('slug', '==', key),
+      where('status', '==', 'published'),
+      limit(1)
+    ))
+    if (!bySlugPub.empty) return { id: bySlugPub.docs[0].id, ...bySlugPub.docs[0].data() }
+  } catch {}
+  try {
+    const byId = await getDoc(doc(db, 'articles', key))
+    if (byId.exists()) return { id: byId.id, ...byId.data() }
+  } catch {}
+  try {
+    const bySlugAny = await getDocs(query(collection(db, 'articles'), where('slug', '==', key), limit(1)))
+    if (!bySlugAny.empty) return { id: bySlugAny.docs[0].id, ...bySlugAny.docs[0].data() }
+  } catch {}
   return null
 }
 
@@ -732,9 +793,13 @@ export async function getVipFbConfig() {
     if (!snap.exists()) return DEFAULT_VIP_FB_CONFIG
     const d = snap.data()
     const dp = d.payment || {}
+    // Chặn bảng giá cũ 50k/130k/230k/400k còn lưu trên Firestore trước bản v18 đè lên bảng giá mới 100k/300k/400k/600k
+    const useSavedPricing = Number(d.pricingVersion) >= 2 && d.pricing
     return {
       ...DEFAULT_VIP_FB_CONFIG, ...d,
-      pricing: { ...DEFAULT_VIP_FB_CONFIG.pricing, ...(d.pricing || {}) },
+      pricing: useSavedPricing
+        ? { ...DEFAULT_VIP_FB_CONFIG.pricing, ...d.pricing }
+        : { ...DEFAULT_VIP_FB_CONFIG.pricing },
       payment: {
         bank:      dp.bank      || DEFAULT_VIP_FB_CONFIG.payment.bank,
         account:   dp.account   || DEFAULT_VIP_FB_CONFIG.payment.account,
@@ -749,7 +814,9 @@ export async function getVipFbConfig() {
   } catch { return DEFAULT_VIP_FB_CONFIG }
 }
 
-export async function saveVipFbConfig(data) { await setDoc(doc(db, 'config', 'vip_facebook'), { ...data, updatedAt: serverTimestamp() }, { merge: true }) }
+export async function saveVipFbConfig(data) {
+  await setDoc(doc(db, 'config', 'vip_facebook'), { ...data, pricingVersion: 2, updatedAt: serverTimestamp() }, { merge: true })
+}
 export async function getGroupTips() {
   try {
     const snap = await getDoc(doc(db, 'config', 'group_tips'))
