@@ -5,6 +5,8 @@ import { collection, getDocs, query, orderBy } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import AdminShell from '@/components/AdminShell'
 import ImagePicker from '@/components/ImagePicker'
+import AddressSelector from '@/components/AddressSelector'
+import { EMPTY_ADDRESS, enrichAddress, isAddressComplete } from '@/lib/vn-address'
 import {
   listShops, saveShopProfile, adminUpdateShop, deleteShop,
   listClaimRequests, resolveClaimRequest,
@@ -13,7 +15,7 @@ import { PROVINCES, SHOP_TYPES, SHOP_TYPE_MAP, VEGAN_TYPES, MENU_CATS, fmtDate, 
 
 const EMPTY = {
   name: '', slug: '', type: 'restaurant', veganType: 'thuần chay', priceRange: 2,
-  address: '', province: '', phone: '', zalo: '', hours: '07:00 - 21:00',
+  address: '', addressDetail: EMPTY_ADDRESS, province: '', phone: '', zalo: '', hours: '07:00 - 21:00',
   bio: '', facebook: '', website: '', lat: '', lng: '',
   expressDelivery: true, expressFee: '0', standardDelivery: false, standardFee: '0', pickupAvailable: true,
   bankName: '', bankAccount: '', bankOwner: '',
@@ -49,7 +51,7 @@ export default function AdminGianHangPage() {
     setEditId(s.id)
     setForm({
       name: s.name || '', slug: s.slug || '', type: s.type || 'restaurant', veganType: s.veganType || 'thuần chay',
-      priceRange: s.priceRange || 2, address: s.address || '', province: s.province || '',
+      priceRange: s.priceRange || 2, address: s.address || '', addressDetail: s.addressDetail || EMPTY_ADDRESS, province: s.province || '',
       phone: s.phone || '', zalo: s.zalo || '', hours: s.hours || '', bio: s.bio || '',
       facebook: s.facebook || '', website: s.website || '', lat: s.lat || '', lng: s.lng || '',
       expressDelivery: s.expressDelivery !== false, expressFee: String(s.expressFee || 0),
@@ -66,7 +68,16 @@ export default function AdminGianHangPage() {
   async function handleSave(e) {
     e.preventDefault(); setSaving(true); setMsg('')
     try {
-      await saveShopProfile(editId, null, { ...form, logo: form.logo[0] || '', cover: form.cover[0] || '' }, true)
+      const hasStructured = isAddressComplete(form.addressDetail)
+      const cleanAddr = hasStructured ? enrichAddress(form.addressDetail) : null
+      await saveShopProfile(editId, null, {
+        ...form,
+        address: cleanAddr ? cleanAddr.fullAddress : form.address,
+        addressDetail: cleanAddr || form.addressDetail || null,
+        province: cleanAddr ? (cleanAddr.canonicalProvince || cleanAddr.province) : form.province,
+        logo: form.logo[0] || '',
+        cover: form.cover[0] || '',
+      }, true)
       setMsg(editId ? '✅ Đã cập nhật Nhà hàng / Shop' : '✅ Đã thêm Nhà hàng / Shop mới')
       setEditId(null); setForm(EMPTY); setTab('list'); load()
     } catch (ex) { setMsg('❌ ' + ex.message) }
@@ -192,13 +203,14 @@ export default function AdminGianHangPage() {
           <form onSubmit={handleSave} className="bg-white rounded-2xl border border-pink-100 p-5 space-y-4 max-w-3xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Tên Nhà hàng / Shop *</label><input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required className={inp} /></div>
-              <div className="sm:col-span-2"><label className="text-xs font-bold text-zinc-500">Địa chỉ</label><input value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} className={inp} /></div>
-              <div>
-                <label className="text-xs font-bold text-zinc-500">Tỉnh thành *</label>
-                <select value={form.province} onChange={e => setForm(p => ({ ...p, province: e.target.value }))} required className={inp}>
-                  <option value="">-- Chọn tỉnh --</option>
-                  {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-                </select>
+              <div className="sm:col-span-2">
+                <AddressSelector
+                  value={form.addressDetail}
+                  onChange={v => setForm(p => ({ ...p, addressDetail: v, address: v.fullAddress || p.address, province: v.canonicalProvince || p.province }))}
+                  label="Địa chỉ Nhà hàng / Gian hàng (Chọn từ danh sách)"
+                  legacyAddress={!form.addressDetail?.provinceCode ? form.address : ''}
+                  required={!form.address}
+                />
               </div>
               <div>
                 <label className="text-xs font-bold text-zinc-500">Mô hình</label>

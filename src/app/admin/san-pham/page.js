@@ -32,7 +32,7 @@ export default function AdminSanPhamPage() {
         if (!r.name) continue
         const p = parseInt(String(r.price || 0).replace(/\D/g, '')) || 0
         if (p < MIN_PRODUCT_PRICE) { skippedPrice++; continue }
-        await createProduct('admin', { id: r.shopId || 'admin', name: r.shopName || 'Chợ Chay VN', slug: null, phone: r.shopPhone || '', province: r.province || 'TP. Hồ Chí Minh' }, r, true, true)
+        await createProduct('admin', { id: r.shopId || 'admin', name: r.shopName || 'Chợ Chay Hoa Sen Việt Nam', slug: null, phone: r.shopPhone || '', province: r.province || 'TP. Hồ Chí Minh' }, r, true, true)
         ok++
       }
       setMsg(`✅ Đã import ${ok} sản phẩm${skippedPrice ? ` (bỏ qua ${skippedPrice} dòng thiếu giá <1.000đ)` : ''}`)

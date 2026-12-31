@@ -101,7 +101,7 @@ export default function HomePage() {
 
           <div className="relative z-10 flex flex-wrap gap-2.5 mt-5">
             <Link href="/san-pham" className="bg-yellow-300 hover:bg-yellow-200 text-pink-950 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow transition-colors">
-              🛍️ Vào Chợ Chay
+              🛍️ Vào Chợ Chay Hoa Sen
             </Link>
             <Link href="/dang-bai" className="bg-white/95 hover:bg-white text-pink-900 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow transition-colors">
               + Mở Shop Bán 0đ
@@ -235,7 +235,7 @@ export default function HomePage() {
       <section className="bg-white/95 rounded-3xl border border-pink-100 p-4 sm:p-5 shadow-sm shadow-pink-900/5 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 className="font-black text-base sm:text-lg text-pink-950">🏪 Nhà Hàng &amp; Shop Chay Trong Đầm Sen</h2>
+            <h2 className="font-black text-base sm:text-lg text-pink-950">🏪 Nhà Hàng &amp; Shop Chay</h2>
             <p className="text-xs text-zinc-500">Tự động cập nhật khi nhà hàng đăng ký · Lọc nhanh theo khu vực &amp; 34 tỉnh thành</p>
           </div>
           <Link href="/gian-hang" className="text-xs font-extrabold text-pink-700 hover:underline">Xem tất cả →</Link>

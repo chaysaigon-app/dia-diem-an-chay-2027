@@ -370,6 +370,7 @@ export async function createProduct(sellerId, shop, form, autoActive = true, isV
     priceNegotiable: false,
     shippingMethods: ['pickup', 'delivery'],
     province: form.province || activeShop?.province || 'Chưa phân loại',
+    ward: form.ward || activeShop?.ward || '',
     isVegan: form.isVegan !== false,
     tags,
     rating: 0,

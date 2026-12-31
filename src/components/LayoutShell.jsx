@@ -14,7 +14,7 @@ const SUB_NAV = [
 const HOT_KEYWORDS = ['Chả lụa chay', 'Cơm chay', 'Nước tương', 'Đồ khô', 'Cấp đông', 'Sữa hạt']
 
 const BOTTOM_LINKS = [
-  { href: '/',          icon: '🪷', label: 'Đầm Sen' },
+  { href: '/',          icon: '🪷', label: 'Chợ Sen' },
   { href: '/gian-hang', icon: '🏪', label: 'Nhà Hàng' },
   { href: '/dang-bai',  icon: '➕', label: 'Bán 0đ', primary: true },
   { href: '/tin-tuc',   icon: '🌿', label: 'Sống Khoẻ' },
@@ -65,7 +65,7 @@ export default function LayoutShell({ children }) {
         </div>
 
         {/* Main Bar — Hồng Cánh Sen rực rỡ mà thanh nhã + hoạ tiết cánh sen mờ */}
-        <div className="bg-mall-gradient lotus-water-bg text-white relative overflow-hidden">
+        <div className="bg-mall-gradient text-white relative overflow-hidden" style={{ background: 'linear-gradient(125deg, #831843 0%, #be185d 40%, #db2777 65%, #047857 100%)' }}>
           {/* Subtle decorative lotus petals SVG */}
           <svg aria-hidden="true" className="pointer-events-none absolute -left-8 -bottom-6 w-40 h-24 opacity-15 text-pink-100" viewBox="0 0 160 90" fill="currentColor">
             <ellipse cx="45" cy="78" rx="42" ry="14" />
@@ -84,10 +84,10 @@ export default function LayoutShell({ children }) {
                 🪷
               </div>
               <div className="hidden sm:block leading-tight">
-                <p className="font-black text-base tracking-tight text-white drop-shadow-sm">
-                  CHỢ CHAY <span className="text-yellow-200">ĐẦM SEN</span>
+                <p className="font-black text-sm sm:text-base tracking-tight text-white drop-shadow-sm leading-tight">
+                  Chợ Chay <span className="text-yellow-200">Hoa Sen</span>
                 </p>
-                <p className="text-[10px] text-emerald-200 font-extrabold drop-shadow-sm">Chay Tịnh · Miễn Phí 100%</p>
+                <p className="text-[10px] text-emerald-200 font-extrabold drop-shadow-sm">Việt Nam · Miễn Phí 100%</p>
               </div>
             </Link>
 
@@ -195,7 +195,7 @@ export default function LayoutShell({ children }) {
 
           <div className="hidden md:grid grid-cols-4 gap-6 text-xs text-zinc-600 pt-2">
             <div className="col-span-2">
-              <p className="font-black text-pink-950 text-base mb-1.5">🪷 CHỢ CHAY ĐẦM SEN · diadiemanchay.com</p>
+              <p className="font-black text-pink-950 text-base mb-1.5">🪷 CHỢ CHAY HOA SEN VIỆT NAM · diadiemanchay.com</p>
               <p className="leading-relaxed max-w-md">
                 Không gian mua sắm thuần chay an lành — <strong>KHÔNG THU PHÍ</strong> người mua, <strong>KHÔNG CHIẾT KHẤU</strong> nhà hàng, mua bán hoàn toàn miễn phí.
               </p>

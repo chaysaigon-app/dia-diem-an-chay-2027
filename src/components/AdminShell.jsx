@@ -47,7 +47,7 @@ export default function AdminShell({ title, children }) {
 
   const NavItems = ({ onClick }) => (
     <>
-      <p className="px-3 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-pink-200/70">Quản trị Đầm Sen</p>
+      <p className="px-3 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-pink-200/70">Chợ Chay Hoa Sen VN</p>
       {SITE_MENU.map(m => (
         <Link key={m.href} href={m.href} onClick={onClick}
           className={`block px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${pathname === m.href ? 'bg-pink-600 text-white shadow-sm' : 'text-pink-100/85 hover:bg-white/10 hover:text-white'}`}>
@@ -69,7 +69,7 @@ export default function AdminShell({ title, children }) {
     <div className="min-h-screen bg-[#fdf6f9] flex">
       <aside className="hidden lg:flex w-60 flex-col bg-[#500724] text-white fixed inset-y-0 left-0 z-30">
         <div className="px-4 py-4 border-b border-white/10">
-          <Link href="/" className="font-black text-base flex items-center gap-2"><span>🪷</span><span>Admin Đầm Sen</span></Link>
+          <Link href="/" className="font-black text-base flex items-center gap-2"><span>🪷</span><span>Admin Hoa Sen VN</span></Link>
           <p className="text-[11px] text-yellow-200/90 mt-0.5 truncate">{profile?.displayName || user.email}</p>
         </div>
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto"><NavItems /></nav>

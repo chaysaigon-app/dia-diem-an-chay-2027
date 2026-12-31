@@ -9,6 +9,8 @@ import {
   isUserVip, buildZalo, buildTel,
 } from '@/lib/constants'
 import ImagePicker from '@/components/ImagePicker'
+import AddressSelector from '@/components/AddressSelector'
+import { EMPTY_ADDRESS, enrichAddress, validateAddressError } from '@/lib/vn-address'
 
 const inp = 'w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-600'
 const lbl = 'block text-xs font-bold text-zinc-600 uppercase mb-1'
@@ -30,11 +32,11 @@ export default function DangBaiPage() {
 
   const [pForm, setPForm] = useState({
     name: '', category: 'food', price: '', salePrice: '', unit: '',
-    province: '', description: '', tags: '', shopPhone: '', images: [], isVegan: true,
+    locationDetail: EMPTY_ADDRESS, province: '', ward: '', description: '', tags: '', shopPhone: '', images: [], isVegan: true,
   })
 
   const [sForm, setSForm] = useState({
-    name: '', type: 'restaurant', veganType: 'thuần chay', address: '', province: '',
+    name: '', type: 'restaurant', veganType: 'thuần chay', addressDetail: EMPTY_ADDRESS,
     phone: '', hours: '07:00 - 21:00', bio: '',
     images: [], menuPhotos: [], sampleMenu: [{ name: '', price: '', category: 'Món chính' }],
   })
@@ -57,7 +59,28 @@ export default function DangBaiPage() {
     ]).then(([s, cnt, ct]) => {
       setShop(s); setCnt(cnt); setAdminCt(ct)
       if (!isUserVip(profile) && cnt >= FREE_PRODUCT_LIMIT) setPop(true)
-      if (s) setPForm(p => ({ ...p, province: p.province || s.province || '', shopPhone: p.shopPhone || s.phone || '' }))
+      if (s) {
+        setPForm(p => ({
+          ...p,
+          locationDetail: p.locationDetail?.province ? p.locationDetail : (s.addressDetail || EMPTY_ADDRESS),
+          province: p.province || s.province || '',
+          ward: p.ward || s.ward || '',
+          shopPhone: p.shopPhone || s.phone || '',
+        }))
+        setSForm(sf => sf.name ? sf : {
+          ...sf,
+          name: s.name || '',
+          type: s.type || 'restaurant',
+          veganType: s.veganType || 'thuần chay',
+          addressDetail: s.addressDetail || EMPTY_ADDRESS,
+          phone: s.phone || '',
+          hours: s.hours || '07:00 - 21:00',
+          bio: s.bio || '',
+          images: s.logo ? [s.logo] : [],
+          menuPhotos: s.menuPhotos || [],
+          sampleMenu: s.sampleMenu?.length ? s.sampleMenu : [{ name: '', price: '', category: 'Món chính' }],
+        })
+      }
     })
   }, [user, profile])
 
@@ -94,11 +117,16 @@ export default function DangBaiPage() {
     if (saleNum > 0 && saleNum < MIN_PRODUCT_PRICE) return setErr(`Giá khuyến mãi tối thiểu ${fmtMoney(MIN_PRODUCT_PRICE)} (hoặc để trống nếu không giảm giá)`)
     if (saleNum >= priceNum) return setErr('Giá khuyến mãi phải nhỏ hơn Giá bán thường để tạo gạch giá')
     if (!pForm.images.length) return setErr('Vui lòng thêm ít nhất 1 ảnh sản phẩm')
-    if (!pForm.province) return setErr('Vui lòng chọn tỉnh / thành phố')
+    const prodProv = pForm.locationDetail?.canonicalProvince || pForm.locationDetail?.province || pForm.province
+    const prodWard = pForm.locationDetail?.ward || pForm.ward
+    if (!prodProv) return setErr('Vui lòng chọn Tỉnh / Thành phố từ danh sách')
+    if (!prodWard) return setErr('Vui lòng chọn Phường / Xã / Đặc khu từ danh sách')
     setSaving(true)
     try {
       const id = await createProduct(user.uid, shop, {
         ...pForm,
+        province: prodProv,
+        ward: prodWard,
         shopName: shop?.name || profile?.displayName || user.displayName || 'Nhà hàng chay',
         shopPhone: pForm.shopPhone || shop?.phone || profile?.phone || '',
       }, true, vip)
@@ -113,10 +141,19 @@ export default function DangBaiPage() {
 
   async function submitShop(e) {
     e.preventDefault(); setErr('')
-    if (!sForm.name.trim() || !sForm.province) return setErr('Vui lòng nhập tên nhà hàng/shop và tỉnh thành')
+    if (!sForm.name.trim()) return setErr('Vui lòng nhập tên nhà hàng / gian hàng')
+    const addrErr = validateAddressError(sForm.addressDetail)
+    if (addrErr) return setErr(addrErr)
+    const cleanAddr = enrichAddress(sForm.addressDetail)
     setSaving(true)
     try {
-      const saved = await saveShopProfile(shop?.id || user.uid, user.uid, { ...sForm, logo: sForm.images[0] || '' })
+      const saved = await saveShopProfile(shop?.id || user.uid, user.uid, {
+        ...sForm,
+        address: cleanAddr.fullAddress,
+        addressDetail: cleanAddr,
+        province: cleanAddr.canonicalProvince || cleanAddr.province,
+        logo: sForm.images[0] || '',
+      })
       setShop(saved)
       setDone({ href: `/shop/${saved.slug}`, title: 'Lưu nhà hàng / gian hàng thành công!' })
     } catch (ex) { setErr(ex.message) }
@@ -177,7 +214,7 @@ export default function DangBaiPage() {
         <span className="inline-block bg-yellow-300 text-pink-950 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full mb-1.5">
           💯 0đ Phí Sàn · Mua Bán Miễn Phí 100%
         </span>
-        <h1 className="text-xl sm:text-2xl font-black text-pink-950">➕ Đăng Bài Lên Chợ Chay</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-pink-950">➕ Đăng Bài Lên Chợ Chay Hoa Sen Việt Nam</h1>
       </div>
 
       {/* 3 Tabs */}
@@ -214,10 +251,19 @@ export default function DangBaiPage() {
           <form onSubmit={submitProduct} className="bg-white rounded-2xl border border-pink-100 p-4 sm:p-5 space-y-4 shadow-sm">
             <ImagePicker value={pForm.images} onChange={v => setPForm(p => ({ ...p, images: v }))} max={5} folder="products" label="Ảnh sản phẩm *" />
             <div><label className={lbl}>Tên sản phẩm chay *</label><input value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Bún Huế Chay, Chả Lụa Chay 500g..." className={inp} /></div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label className={lbl}>Danh mục</label><select value={pForm.category} onChange={e => setPForm(p => ({ ...p, category: e.target.value }))} className={inp}>{PRODUCT_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
-              <div><label className={lbl}>Tỉnh / Thành phố *</label><select value={pForm.province} onChange={e => setPForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh thành --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
+            <div>
+              <label className={lbl}>Danh mục sản phẩm</label>
+              <select value={pForm.category} onChange={e => setPForm(p => ({ ...p, category: e.target.value }))} className={inp}>
+                {PRODUCT_CATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
             </div>
+            <AddressSelector
+              value={pForm.locationDetail}
+              onChange={v => setPForm(p => ({ ...p, locationDetail: v, province: v.canonicalProvince || v.province, ward: v.ward }))}
+              label="Khu vực bán (Chọn Tỉnh/Thành & Phường/Xã)"
+              showStreet={false}
+              required={true}
+            />
             <div className="space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
@@ -281,10 +327,17 @@ export default function DangBaiPage() {
             <div className="sm:col-span-2"><label className={lbl}>Tên Nhà hàng / Gian hàng *</label><input value={sForm.name} onChange={e => setSForm(p => ({ ...p, name: e.target.value }))} required placeholder="VD: Veggie Saigon" className={inp} /></div>
             <div><label className={lbl}>Mô hình</label><select value={sForm.type} onChange={e => setSForm(p => ({ ...p, type: e.target.value }))} className={inp}>{SHOP_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
             <div><label className={lbl}>Loại chay</label><select value={sForm.veganType} onChange={e => setSForm(p => ({ ...p, veganType: e.target.value }))} className={inp}>{VEGAN_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
-            <div className="sm:col-span-2"><label className={lbl}>Địa chỉ quán / nơi nhận hàng *</label><input value={sForm.address} onChange={e => setSForm(p => ({ ...p, address: e.target.value }))} required placeholder="76 Thủ Khoa Huân, Sơn Trà" className={inp} /></div>
-            <div><label className={lbl}>Tỉnh / Thành phố *</label><select value={sForm.province} onChange={e => setSForm(p => ({ ...p, province: e.target.value }))} required className={inp}><option value="">-- Chọn tỉnh --</option>{PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
             <div><label className={lbl}>SĐT / Zalo *</label><input value={sForm.phone} onChange={e => setSForm(p => ({ ...p, phone: e.target.value }))} required inputMode="tel" placeholder="0901234567" className={inp} /></div>
-            <div className="sm:col-span-2"><label className={lbl}>Giờ mở cửa</label><input value={sForm.hours} onChange={e => setSForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} /></div>
+            <div><label className={lbl}>Giờ mở cửa</label><input value={sForm.hours} onChange={e => setSForm(p => ({ ...p, hours: e.target.value }))} placeholder="07:00 - 21:00" className={inp} /></div>
+            <div className="sm:col-span-2">
+              <AddressSelector
+                value={sForm.addressDetail}
+                onChange={v => setSForm(p => ({ ...p, addressDetail: v }))}
+                label="Địa chỉ Nhà hàng / Nơi nhận hàng"
+                streetPlaceholder="VD: 76 Thủ Khoa Huân"
+                required={true}
+              />
+            </div>
           </div>
           <div className="border-t border-pink-50 pt-3 space-y-2">
             <div className="flex items-center justify-between">

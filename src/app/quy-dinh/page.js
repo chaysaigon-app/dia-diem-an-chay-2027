@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { PLATFORM_DISCLAIMER, WELLNESS_RULES, FREE_PRODUCT_LIMIT } from '@/lib/constants'
 
 export const metadata = {
-  title: 'Quy Định Hoạt Động & Miễn Trừ Trách Nhiệm | CHỢ CHAY VN',
+  title: 'Quy Định Hoạt Động & Miễn Trừ Trách Nhiệm | Chợ Chay Hoa Sen Việt Nam',
 }
 
 export default function QuyDinhPage() {
@@ -14,7 +14,7 @@ export default function QuyDinhPage() {
         </span>
         <h1 className="text-2xl sm:text-3xl font-black">{PLATFORM_DISCLAIMER.title}</h1>
         <p className="text-sm text-pink-100 mt-2 leading-relaxed">
-          Chợ Chay VN là sàn kết nối cộng đồng ăn chay hoàn toàn không thu phí giao dịch cho cả người mua lẫn nhà hàng / người bán.
+          Chợ Chay Hoa Sen Việt Nam là sàn kết nối cộng đồng ăn chay hoàn toàn không thu phí giao dịch cho cả người mua lẫn nhà hàng / người bán.
         </p>
       </div>
 
